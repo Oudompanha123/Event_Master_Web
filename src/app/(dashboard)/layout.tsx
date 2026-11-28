@@ -22,9 +22,8 @@ export default async function DashboardLayout({ children }) {
   if (!session?.user?.token) redirect('/login')
 
   let userInfo = jwtDecode(session?.user?.token);
-  const knockClient = new Knock(
-    "sk_test_hguX-GMQzOK3VFeVkAPJLbNITMjkY_mxDc0H2IO35_g"
-  );
+  // same env var the server actions use (set in .env, the Dockerfile ARGs and Jenkins)
+  const knockClient = new Knock(process.env.KNOCK_SECRET_API_KEY);
   const knockUser = await knockClient.users.identify(userInfo?.sub, {
     name: userInfo?.role,
     email: userInfo?.sub,

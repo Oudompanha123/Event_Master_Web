@@ -1,14 +1,16 @@
-import React from 'react'
 import Image from 'next/image'
-import styles from '@/features/profile/edit/ui/MyComponent.module.css';
 
+/** Decorative illustration in the profile card's bottom-left corner (desktop only). */
 function PictureComponent() {
   return (
-    <>
-        <div className={`w-[70%] h-auto block absolute z-0 bottom-0 left-0 rounded-xl pointer-events-none`}>
-            <Image src="/images/Group 1000005619.png" alt="My Image" width={500} height={400} className="absolute bottom-0 rounded-bl-2xl pointer-events-none w-[160px] sm:w-[220px] lg:mt-[-100px] lg:w-[250px]"/>
-        </div>
-    </>
+    <Image
+      src="/images/Group 1000005619.png"
+      alt=""
+      aria-hidden="true"
+      width={500}
+      height={400}
+      className="pointer-events-none absolute bottom-0 left-0 hidden h-auto w-56 rounded-bl-3xl lg:block xl:w-64"
+    />
   )
 }
 
