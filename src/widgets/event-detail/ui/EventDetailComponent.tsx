@@ -31,7 +31,7 @@ export const EventDetail = ({ eventData,userRole }) => {
           </>
         )}
         <span className={`absolute top-3 right-3 z-10 ${userRole == "ROLE_USER" ? "hidden" : ""}`}>
-          <UpdateEventButton />
+          <UpdateEventButton event={event} />
         </span>
       </div>
 

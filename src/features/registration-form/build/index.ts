@@ -2,8 +2,6 @@
 export { BooleanCreate } from "./ui/BooleanCreate";
 export { CreateDynamicForm } from "./ui/CreateDynamicFormComponent";
 export { CreateField } from "./ui/CreateField";
-export { default as DinamicFormComponent } from "./ui/DinamicFormComponent";
-export { UpdateButton } from "./ui/DinamicFormComponent";
 export { FieldList } from "./ui/FieldList";
 export { InputCreate } from "./ui/InputCreate";
 export { InputField } from "./ui/InputFieldType";

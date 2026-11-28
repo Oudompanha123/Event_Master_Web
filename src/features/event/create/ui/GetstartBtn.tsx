@@ -1,3 +1,20 @@
 "use client";
 
-export const Getstart = ({ className }) => <button onClick={() => (document.getElementById('my_modal_event_create') as HTMLDialogElement | null)?.showModal()} className={`bg-white rounded-full px-8 py-3 font-bold mt-4 lg:mt-8 text-sm ${className}`}>Get Started</button>
+import type { ComponentProps } from "react";
+import { cn } from "@/shared/lib/utils";
+import { openCreateEventDialog } from "@/features/event/create/model/openCreateEvent";
+
+/** "Get Started" on the overview hero: opens the navbar's create-event dialog. */
+export const Getstart = ({ className, ...props }: ComponentProps<"button">) => (
+    <button
+        type="button"
+        onClick={openCreateEventDialog}
+        className={cn(
+            "mt-4 rounded-full bg-white px-8 py-3 text-sm font-bold text-primary-text transition-colors hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:mt-8",
+            className,
+        )}
+        {...props}
+    >
+        Get Started
+    </button>
+);

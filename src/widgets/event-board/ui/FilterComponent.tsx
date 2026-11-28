@@ -1,141 +1,95 @@
 "use client"
-import { useState, useEffect } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Image from 'next/image';
+import { Loader2, Search } from 'lucide-react';
 import { callingEventServiceAction } from '@/features/event/filter/api/findEventAction';
 import { SelectDropdown } from '@/entities/category';
 import { SelectStatus } from '@/features/event/filter';
+import { Button } from '@/shared/ui/kit/button';
+import { Input } from '@/shared/ui/kit/input';
+import { Label } from '@/shared/ui/kit/label';
 import CardEventComponent from "./CardEventComponent";
 
+const fieldClass = "h-11 rounded-full bg-white px-4";
+
+/** Events board: filters (category, status, dates, name) above the event cards. */
 const FilterComponent = ({ initialData, userRole }) => {
   const [findData, setFindData] = useState(initialData);
   const [search, setSearch] = useState('');
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
-  const [dropDownValue, setDropDownValue] = useState('');
-  const [statusValue, setStatusValue] = useState('');
+  const [dropDownValue, setDropDownValue] = useState<number | ''>('');
+  const [statusValue, setStatusValue] = useState<boolean | ''>('');
   const [isLoading, setIsLoading] = useState(false);
-  const [empty, setEmpty] = useState(false);
-  const [filteredCategory, setFilteredCategory] = useState('');
 
-  const fetchData = async (event) => {
+  const allEmpty = [search, startTime, endTime, statusValue, dropDownValue].every((value) => value === '');
+
+  const fetchData = async (event: FormEvent) => {
     event.preventDefault();
-    if (search === '' && startTime === '' && endTime === '' && statusValue === '' && dropDownValue === '') {
+    if (allEmpty) {
       setFindData(initialData);
-      setEmpty(true);
       return;
     }
     setIsLoading(true);
-    const searchData = {
+    const data = await callingEventServiceAction({
       eventName: search,
       startDateTime: `${startTime}T12:00:00`,
       endDateTime: `${endTime}T12:00:00`,
       status: statusValue,
-      categoryId: dropDownValue
-    };
-    const data = await callingEventServiceAction(searchData); // Move to action for CORS
-    setFindData(data.payload);
-    setFilteredCategory(dropDownValue);
+      categoryId: dropDownValue,
+    });
+    setFindData(data?.payload ?? []);
     setIsLoading(false);
   };
 
-  const getDropDownValue = (v) => setDropDownValue(v);
-  const getStatusValue = (v) => setStatusValue(v);
-
+  // clearing every filter (or fresh server data after a change) shows the full list again
   useEffect(() => {
-    const allInputsEmpty = [search, startTime, endTime, statusValue, dropDownValue].every(
-      (value) => value === ''
-    );
-
-    if (allInputsEmpty) {
-      setSearch('')
-      setFindData(initialData);
-      return;
-    }
-  }, [search, startTime, endTime, statusValue, dropDownValue, initialData]);
+    if (allEmpty) setFindData(initialData);
+  }, [allEmpty, initialData]);
 
   return (
-    <div>
-      <form onSubmit={fetchData}>
-        <div className="grid sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          <SelectDropdown func={getDropDownValue} height="" label="" />
-          <SelectStatus func={getStatusValue} />
-          <div className="mb-5">
-            <label htmlFor="start-date" className="text-sm font-semibold text-primary-text block mb-2">
-              Start Date
-            </label>
-            <input
-              onChange={(e) => setStartTime(e.target.value)}
-              type="date"
-              name="startDate"
-              id="startDate"
-              className="border text-primary-text sm:text-sm rounded-3xl block w-full p-3 focus:outline-hidden"
-            />
+    <div className="space-y-6">
+      <form onSubmit={fetchData} className="space-y-4 rounded-3xl bg-white p-4 sm:p-6">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <SelectDropdown func={setDropDownValue} />
+          <SelectStatus func={setStatusValue} />
+          <div className="space-y-2">
+            <Label htmlFor="startDate" className="font-semibold text-primary-text">Start Date</Label>
+            <Input id="startDate" name="startDate" type="date" value={startTime} onChange={(e) => setStartTime(e.target.value)} className={fieldClass} />
           </div>
-          <div className="mb-5">
-            <label htmlFor="end-date" className="text-sm font-semibold text-primary-text block mb-2">
-              End Date
-            </label>
-            <input
-              onChange={(e) => setEndTime(e.target.value)}
-              type="date"
-              name="endDate"
-              id="endDate"
-              className="border text-primary-text sm:text-sm rounded-3xl block w-full p-3 focus:outline-hidden"
-            />
+          <div className="space-y-2">
+            <Label htmlFor="endDate" className="font-semibold text-primary-text">End Date</Label>
+            <Input id="endDate" name="endDate" type="date" value={endTime} onChange={(e) => setEndTime(e.target.value)} className={fieldClass} />
           </div>
         </div>
-        <div className="flex items-center justify-center w-full gap-3 sm:gap-5 mb-6">
-          {/* Search input */}
-          <div className="relative flex-1 sm:w-4/5 sm:flex-none">
-            <div className="absolute left-0 inset-y-0 flex items-center pointer-events-none">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-6 w-6 ml-3 text-gray-400"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                />
-              </svg>
-            </div>
-            <input
-              onChange={(e) => setSearch(e.target.value)}
-              className="input input-bordered border-1px pl-11 text-primary-text hover:border-gray-400 focus:outline-hidden focus:border-purple-text rounded-full w-full h-11"
+        <div className="flex gap-3">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
               id="search"
               name="search"
-              type="text"
-              placeholder="Search..."
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search events..."
+              aria-label="Search events by name"
+              className={`${fieldClass} pl-11`}
             />
           </div>
-
-          {/* Search button */}
-          <button
-            type="submit"
-            className="bg-purple-text shrink-0 px-6 sm:px-0 sm:w-1/5 rounded-full text-white h-11 flex justify-center items-center"
-          >
-            {!isLoading ? <p>Search</p> : <div className="loader"></div>}
-          </button>
+          <Button type="submit" disabled={isLoading} className="h-11 shrink-0 rounded-full px-6 sm:w-40">
+            {isLoading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Search className="sm:hidden" aria-hidden="true" />}
+            <span className="sr-only sm:not-sr-only">Search</span>
+          </Button>
         </div>
       </form>
-      <section>
-        {findData && findData.length > 0 ? (
+
+      <section aria-live="polite">
+        {findData?.length > 0 ? (
           <CardEventComponent userRole={userRole} eventData={findData} />
         ) : (
-
-          <div className="w-full">
-            <Image
-              className="mx-auto mt-8"
-              src="/images/Search-pana.svg"
-              alt="empty image"
-              width={512}
-              height={512}
-              priority
-            />
+          <div className="py-8 text-center">
+            <Image className="mx-auto h-auto w-full max-w-sm" src="/images/Search-pana.svg" alt="" width={512} height={512} />
+            <p className="mt-2 font-medium text-muted-foreground">No events found.</p>
           </div>
         )}
       </section>
@@ -144,5 +98,3 @@ const FilterComponent = ({ initialData, userRole }) => {
 };
 
 export default FilterComponent;
-
-
