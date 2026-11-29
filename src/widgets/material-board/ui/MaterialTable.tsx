@@ -1,11 +1,8 @@
 "use client";
 import { useMemo, useState, type KeyboardEvent } from "react";
 import type { ColumnDef, Table } from "@tanstack/react-table";
-import { FaAngleDown } from "react-icons/fa";
-import { CiCircleRemove } from "react-icons/ci";
-import { IoCloseCircleOutline } from "react-icons/io5";
-import { Edit } from "@/shared/ui/icons";
-import { toast } from "react-toastify";
+import { Check, X } from "lucide-react";
+import { toast } from "sonner";
 import DataTable from "@/shared/ui/data-table/DataTable";
 import { DropdownSupporterComponent as Dropdown } from "@/features/material/manage";
 import { MaterialActionButton } from "@/features/material/manage";
@@ -13,16 +10,22 @@ import {
   UpdateMaterialService,
   UpdateMaterialStatusService,
 } from "@/entities/material/api/materialService";
+import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/kit/button";
+import { Checkbox } from "@/shared/ui/kit/checkbox";
+import { Input } from "@/shared/ui/kit/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/kit/select";
 
 export type MaterialStatus = "Pending" | "OnGoing" | "Done" | "Issue";
 
 const STATUSES: MaterialStatus[] = ["Pending", "OnGoing", "Done", "Issue"];
-const STATUS_COLORS: Record<MaterialStatus, string> = {
-  Pending: "#FBBC04",
-  OnGoing: "#551FFF",
-  Done: "#038446",
-  Issue: "#D72222",
+const STATUS_DOT: Record<MaterialStatus, string> = {
+  Pending: "bg-[#FBBC04]",
+  OnGoing: "bg-blue-ui",
+  Done: "bg-green-ui",
+  Issue: "bg-red-ui",
 };
+const STATUS_LABELS: Record<MaterialStatus, string> = { Pending: "Pending", OnGoing: "On going", Done: "Done", Issue: "Issue" };
 
 export interface Supporter {
   id: number;
@@ -72,6 +75,7 @@ export type MaterialFieldErrors = Partial<Record<"materialName" | "name" | "qty"
 interface Member {
   memberId: number;
   memberName: string;
+  picture?: string;
 }
 
 interface Asset {
@@ -87,9 +91,7 @@ interface MaterialTableMeta {
   checkedRows: Array<number | string>;
   onToggleChecked: (id: number | string) => void;
   selectAllChecked?: boolean;
-  onSelectAll?: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  openStatus: string | null;
-  setOpenStatus: (key: string | null) => void;
+  onSelectAll?: (checked: boolean) => void;
   onChanged?: () => void;
   valuesOf: (row: MaterialRow) => MaterialFields;
   isEditing: (row: MaterialRow) => boolean;
@@ -105,20 +107,13 @@ interface MaterialTableMeta {
 // DataTable passes our meta through untouched, so this cast is safe
 const metaOf = (table: Table<MaterialRow>) => table.options.meta as MaterialTableMeta;
 
-const inputClass = (hasError: unknown, extra = "") =>
-  `border text-primary-text text-base px-2 h-10 rounded-xl font-normal focus:outline-hidden ${extra} ${
-    hasError ? "border-red-600 shake-animation" : ""
-  }`;
+const cellInput = (hasError: unknown, extra = "") =>
+  cn("h-10 rounded-xl bg-white px-2 read-only:bg-muted/40 read-only:focus-visible:ring-0", hasError && "shake-animation", extra);
 
 // allow only digits, one dot and editing keys in quantity inputs
 const numericKeysOnly = (e: KeyboardEvent<HTMLInputElement>) => {
   const allowed = ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Tab", "."];
   if (!(e.key >= "0" && e.key <= "9") && !allowed.includes(e.key)) e.preventDefault();
-};
-
-const toast$ = {
-  ok: (m: string) => toast.success(m, { position: "top-center" }),
-  err: (m: string) => toast.error(m, { position: "top-center" }),
 };
 
 function validateMaterial(item: MaterialFields, endDate?: string): MaterialFieldErrors {
@@ -155,10 +150,12 @@ function AssetNameInput({ value, onChange, readOnly, hasError, assets }: AssetNa
   }, [value, readOnly, assets]);
 
   return (
-    <div className="relative w-32">
-      <input
+    <div className="relative w-36">
+      <Input
         type="text"
-        className={inputClass(hasError, "w-full")}
+        aria-label="Item name"
+        aria-invalid={!!hasError}
+        className={cellInput(hasError, "w-full")}
         value={value ?? ""}
         readOnly={readOnly}
         onChange={(e) => onChange(e.target.value)}
@@ -167,11 +164,11 @@ function AssetNameInput({ value, onChange, readOnly, hasError, assets }: AssetNa
         onBlur={() => setTimeout(() => setFocused(false), 120)}
       />
       {focused && suggestions.length > 0 && (
-        <ul className="absolute z-50 w-full max-h-[150px] overflow-y-auto bg-white shadow-lg rounded-b-xl">
+        <ul className="absolute z-50 mt-1 max-h-40 w-full overflow-y-auto rounded-xl border bg-popover p-1 shadow-md">
           {suggestions.map((name) => (
             <li
               key={name}
-              className="px-3 py-2 cursor-pointer text-black hover:bg-gray-100"
+              className="cursor-pointer rounded-md px-2 py-1.5 text-sm hover:bg-accent"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => onChange(name)}
             >
@@ -184,45 +181,33 @@ function AssetNameInput({ value, onChange, readOnly, hasError, assets }: AssetNa
   );
 }
 
-/** status pill with a dropdown when editable */
-interface StatusCellProps {
-  status?: MaterialStatus;
-  editable: boolean;
-  isOpen: boolean;
-  onToggle: () => void;
-  onChange: (status: MaterialStatus) => void;
-}
+const StatusPill = ({ status }: { status?: MaterialStatus }) => (
+  <span className="inline-flex items-center gap-1.5">
+    <span className={cn("size-2.5 rounded-full", STATUS_DOT[status] ?? "bg-foreground")} aria-hidden="true" />
+    {STATUS_LABELS[status] ?? status ?? "-"}
+  </span>
+);
 
-function StatusCell({ status, editable, isOpen, onToggle, onChange }: StatusCellProps) {
+/** status with a dropdown while the row is being edited */
+function StatusCell({ status, editable, onChange }: { status?: MaterialStatus; editable: boolean; onChange: (status: MaterialStatus) => void }) {
+  if (!editable) {
+    return (
+      <span className="inline-flex h-10 w-32 items-center rounded-xl border bg-muted/40 px-3 text-sm font-medium">
+        <StatusPill status={status} />
+      </span>
+    );
+  }
   return (
-    <div className="relative bg-white p-[7px] border rounded-xl w-28">
-      <button
-        type="button"
-        className={`flex items-center ${editable ? "cursor-pointer" : "cursor-default"}`}
-        onClick={() => editable && onToggle()}
-      >
-        <span
-          className="flex px-1 py-1 w-16 text-xs font-semibold justify-center rounded-full text-white"
-          style={{ backgroundColor: STATUS_COLORS[status] ?? "#000" }}
-        >
-          {status}
-        </span>
-        {editable && <FaAngleDown className="ml-2" />}
-      </button>
-      {editable && isOpen && (
-        <div className="absolute left-0 z-50 mt-1 w-[130px] bg-white border border-gray-300 rounded-lg shadow-lg">
-          {STATUSES.map((option) => (
-            <div
-              key={option}
-              className="px-4 py-3 cursor-pointer hover:bg-gray-200"
-              onClick={() => onChange(option)}
-            >
-              {option}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+    <Select value={status} onValueChange={(v) => onChange(v as MaterialStatus)}>
+      <SelectTrigger aria-label="Status" className="h-10! w-32 rounded-xl bg-white">
+        <SelectValue placeholder="Status" />
+      </SelectTrigger>
+      <SelectContent>
+        {STATUSES.map((option) => (
+          <SelectItem key={option} value={option}><StatusPill status={option} /></SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -235,7 +220,7 @@ interface MaterialTableProps {
   checkedRows: Array<number | string>;
   onToggleChecked: (id: number | string) => void;
   selectAllChecked: boolean;
-  onSelectAll: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onSelectAll: (checked: boolean) => void;
   memberData?: Member[];
   assets?: Asset[];
   eventId?: number | string;
@@ -275,7 +260,6 @@ export function MaterialTable({
 }: MaterialTableProps) {
   const [editing, setEditing] = useState<Record<string, MaterialFields>>({}); // key -> draft of a saved row in edit mode
   const [editErrors, setEditErrors] = useState<Record<string, MaterialFieldErrors>>({}); // key -> field errors
-  const [openStatus, setOpenStatus] = useState<string | null>(null); // key of the open status dropdown
 
   const data = useMemo<MaterialRow[]>(
     () => [
@@ -292,8 +276,6 @@ export function MaterialTable({
     assets,
     checkedRows,
     onToggleChecked,
-    openStatus,
-    setOpenStatus,
     onChanged,
 
     // current values shown in a row: its draft while editing, otherwise the row itself
@@ -323,7 +305,7 @@ export function MaterialTable({
       const errors = validateMaterial(draft, endDate);
       setEditErrors((prev) => ({ ...prev, [row._key]: errors }));
       if (Object.keys(errors).length > 0) {
-        toast$.err("Please input fields correctly before submitting!");
+        toast.error(Object.values(errors)[0] ?? "Please check the fields before saving.");
         return;
       }
       try {
@@ -332,12 +314,12 @@ export function MaterialTable({
         } else {
           await UpdateMaterialService(draft, draft.materialId);
         }
-        toast$.ok("Material updated successfully!");
+        toast.success("Material updated.");
         setEditing(({ [row._key]: _, ...rest }) => rest);
         onChanged?.();
       } catch (err) {
         console.error("Update material failed:", err);
-        toast$.err("Error updating material!");
+        toast.error("Error updating the material.");
       }
     },
     removeNewRow,
@@ -350,24 +332,20 @@ export function MaterialTable({
       cols.push({
         id: "select",
         header: ({ table }) => (
-          <input
-            type="checkbox"
-            aria-label="Select all"
-            className="w-4 h-4 align-middle"
+          <Checkbox
+            aria-label="Select all materials"
             checked={metaOf(table).selectAllChecked}
-            onChange={metaOf(table).onSelectAll}
+            onCheckedChange={(c) => metaOf(table).onSelectAll?.(c === true)}
           />
         ),
-        meta: { className: "w-4", headerClassName: "w-4" },
+        meta: { className: "w-10", headerClassName: "w-10" },
         cell: ({ row, table }) => {
           const id = row.original._isNew ? row.original.id : row.original.materialId;
           return (
-            <input
-              type="checkbox"
-              aria-label="Select row"
-              className="w-4 h-4 align-middle"
+            <Checkbox
+              aria-label={`Select ${row.original.materialName || "new material"}`}
               checked={metaOf(table).checkedRows.includes(id)}
-              onChange={() => metaOf(table).onToggleChecked(id)}
+              onCheckedChange={() => metaOf(table).onToggleChecked(id)}
             />
           );
         },
@@ -375,7 +353,7 @@ export function MaterialTable({
     }
 
     cols.push(
-      { id: "no", header: "No", cell: ({ row }) => row.index + 1 },
+      { id: "no", header: "No", meta: { className: "text-muted-foreground" }, cell: ({ row }) => row.index + 1 },
       {
         id: "materialName",
         header: "Item Name",
@@ -398,11 +376,14 @@ export function MaterialTable({
         header: "Qty",
         cell: ({ row, table }) => {
           const m = metaOf(table);
+          const err = m.errorsOf(row.original).qty;
           return (
-            <input
+            <Input
               type="text"
               inputMode="decimal"
-              className={inputClass(m.errorsOf(row.original).qty, "w-20")}
+              aria-label="Quantity"
+              aria-invalid={!!err}
+              className={cellInput(err, "w-20")}
               value={m.valuesOf(row.original).qty ?? ""}
               readOnly={!m.canEditFields(row.original)}
               onKeyDown={numericKeysOnly}
@@ -416,10 +397,13 @@ export function MaterialTable({
         header: "Unit",
         cell: ({ row, table }) => {
           const m = metaOf(table);
+          const err = m.errorsOf(row.original).unit;
           return (
-            <input
+            <Input
               type="text"
-              className={inputClass(m.errorsOf(row.original).unit, "w-24")}
+              aria-label="Unit"
+              aria-invalid={!!err}
+              className={cellInput(err, "w-24")}
               value={m.valuesOf(row.original).unit ?? ""}
               readOnly={!m.canEditFields(row.original)}
               onChange={(e) => m.setField(row.original, { unit: e.target.value })}
@@ -432,10 +416,14 @@ export function MaterialTable({
         header: "Due Date",
         cell: ({ row, table }) => {
           const m = metaOf(table);
+          const err = m.errorsOf(row.original).dueDate;
           return (
-            <input
+            <Input
               type="date"
-              className={inputClass(m.errorsOf(row.original).dueDate, "text-sm text-gray-900")}
+              aria-label="Due date"
+              aria-invalid={!!err}
+              title={err}
+              className={cellInput(err, "w-40")}
               value={m.valuesOf(row.original).dueDate ?? ""}
               readOnly={!m.canEditFields(row.original)}
               onChange={(e) => m.setField(row.original, { dueDate: e.target.value })}
@@ -451,25 +439,22 @@ export function MaterialTable({
           const editable = m.canEditFields(row.original);
           const v = m.valuesOf(row.original);
           // new rows keep the handler in `handler`, saved rows in `handlerId`
-          const value = row.original._isNew ? v.handler : v.handlerId;
+          const value = String((row.original._isNew ? v.handler : v.handlerId) ?? "");
+          if (!editable) {
+            const name = v.handlerName ?? m.memberData?.find((x) => String(x.memberId) === value)?.memberName;
+            return <span className="inline-flex h-10 w-36 items-center truncate rounded-xl border bg-muted/40 px-3 text-sm">{name || "-"}</span>;
+          }
           return (
-            <select
-              className={`border text-black text-sm rounded-xl block w-28 p-2.5 focus:outline-hidden ${
-                editable ? "" : "appearance-none"
-              }`}
-              value={value ?? ""}
-              disabled={!editable}
-              onChange={(e) =>
-                m.setField(row.original, row.original._isNew ? { handler: e.target.value } : { handlerId: e.target.value })
-              }
-            >
-              <option value=""></option>
-              {m.memberData?.map((member) => (
-                <option key={member.memberId} value={member.memberId}>
-                  {member.memberName}
-                </option>
-              ))}
-            </select>
+            <Select value={value} onValueChange={(id) => m.setField(row.original, row.original._isNew ? { handler: id } : { handlerId: id })}>
+              <SelectTrigger aria-label="Handler" className="h-10! w-36 rounded-xl bg-white">
+                <SelectValue placeholder="Choose" />
+              </SelectTrigger>
+              <SelectContent>
+                {m.memberData?.map((member) => (
+                  <SelectItem key={member.memberId} value={String(member.memberId)}>{member.memberName}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           );
         },
       },
@@ -481,6 +466,7 @@ export function MaterialTable({
           const isNew = row.original._isNew;
           return (
             <Dropdown
+              members={m.memberData}
               selectedSupporters={isNew ? row.original.supporterIds : m.valuesOf(row.original).supporters}
               readOnly={!m.canEditFields(row.original)}
               onSupporterChange={(value) =>
@@ -495,17 +481,11 @@ export function MaterialTable({
         header: "Status",
         cell: ({ row, table }) => {
           const m = metaOf(table);
-          const key = row.original._key;
           return (
             <StatusCell
               status={m.valuesOf(row.original).status}
               editable={m.isEditing(row.original)}
-              isOpen={m.openStatus === key}
-              onToggle={() => m.setOpenStatus(m.openStatus === key ? null : key)}
-              onChange={(status) => {
-                m.setField(row.original, { status });
-                m.setOpenStatus(null);
-              }}
+              onChange={(status) => m.setField(row.original, { status })}
             />
           );
         },
@@ -518,16 +498,23 @@ export function MaterialTable({
           const r = row.original;
           if (r._isNew) {
             return (
-              <button type="button" aria-label="Remove row" onClick={() => m.removeNewRow(r.id)}>
-                <CiCircleRemove color="red" className="w-6 h-6" />
-              </button>
+              <Button type="button" variant="ghost" size="icon" aria-label="Remove new row" onClick={() => m.removeNewRow(r.id)}
+                className="text-destructive hover:bg-soft-red-ui hover:text-destructive">
+                <X />
+              </Button>
             );
           }
           if (m.isEditing(r)) {
             return (
-              <div className="flex gap-2">
-                <Edit className="cursor-pointer" size="24" color="#16AE65" onClick={() => m.saveEdit(r)} />
-                <IoCloseCircleOutline className="cursor-pointer" size="24" color="red" onClick={() => m.cancelEdit(r)} />
+              <div className="flex gap-1">
+                <Button type="button" variant="ghost" size="icon" aria-label="Save changes" onClick={() => m.saveEdit(r)}
+                  className="text-green-ui hover:bg-soft-green-ui hover:text-green-ui">
+                  <Check />
+                </Button>
+                <Button type="button" variant="ghost" size="icon" aria-label="Cancel editing" onClick={() => m.cancelEdit(r)}
+                  className="text-destructive hover:bg-soft-red-ui hover:text-destructive">
+                  <X />
+                </Button>
               </div>
             );
           }
@@ -556,10 +543,7 @@ export function MaterialTable({
       paginate={false}
       showIndex={false}
       minWidth="1100px"
-      containerClassName="min-h-[500px] pb-40"
-      headerClassName="h-14 drop-shadow-sm text-primary-text bg-[#F0F1F3] uppercase text-sm"
-      cellClassName="px-2 py-2 text-sm"
-      rowClassName="hover:bg-gray-50"
+      cellClassName="px-2"
       emptyTitle={isSearching ? "No results found" : "You don’t have any material!"}
       emptyDescription={isSearching ? "Please try another search!" : "Please create material for your event!"}
       emptyImage={isSearching ? "/images/Search.gif" : "/images/empty-amico.png"}

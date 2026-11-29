@@ -1,354 +1,110 @@
 "use client";
-import React, { useState, useEffect, useRef } from "react";
-import Image from "next/image";
-import { toast } from "react-toastify";
-import DeleteDialog from "@/shared/ui/DeleteDialog";
+import { useState, type ReactNode } from "react";
+import { Box, Calendar, CalendarCheck, Eye, Hash, MoreVertical, Pencil, Ruler, Trash2, UserRound, Users } from "lucide-react";
+import { toast } from "sonner";
 import deleteMaterialMultiple from "@/entities/material/api/deleteMaterialMultipleAction";
+import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/kit/avatar";
+import { Button } from "@/shared/ui/kit/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/kit/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/shared/ui/kit/dropdown-menu";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
-const DEFAULT_AVATAR = "/images/default-profile.png";
+const initials = (name = "") => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
 
-// swap a broken/missing profile picture for the default avatar
-const handleAvatarError = (e) => {
-  if (!e.currentTarget.src.endsWith(DEFAULT_AVATAR)) e.currentTarget.src = DEFAULT_AVATAR;
-};
+/** picture + name, for the handler and each supporter */
+const PersonChip = ({ name, picture }: { name: string; picture?: string }) => (
+  <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-muted py-0.5 pr-3 pl-0.5">
+    <Avatar className="size-7">
+      {picture && <AvatarImage src={picture} alt="" className="object-cover" />}
+      <AvatarFallback className="text-[10px]">{initials(name)}</AvatarFallback>
+    </Avatar>
+    <span className="truncate text-sm font-semibold" title={name}>{name}</span>
+  </span>
+);
 
-// small "picture + name" chip used for the handler and each supporter
-const PersonChip = ({ name, picture }) => (
-  <div className="inline-flex items-center rounded-3xl bg-[#F8F2F2] pr-3 py-[2px] pl-[2px] max-w-full">
-    {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img
-      src={picture || DEFAULT_AVATAR}
-      onError={handleAvatarError}
-      alt=""
-      className="w-8 h-8 rounded-full object-cover shrink-0"
-    />
-    <p className="ms-2 text-sm font-bold text-gray-900 truncate max-w-36" title={name}>
-      {name}
-    </p>
+const Row = ({ icon: Icon, label, children }: { icon: typeof Box; label: string; children: ReactNode }) => (
+  <div className="grid grid-cols-[8rem_1fr] items-center gap-3 py-2 sm:grid-cols-[10rem_1fr]">
+    <dt className="flex items-center gap-2 text-sm text-muted-foreground"><Icon className="size-4" aria-hidden="true" />{label}</dt>
+    <dd className="min-w-0 text-sm font-medium">{children}</dd>
   </div>
 );
 
-export function MaterialActionButton({ data , onEdit, userRole, handler, userId, onDeleted }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-  const dropdownRef = useRef(null);
+/** "⋮" menu on a material row: View detail, Edit (managers or the handler), Delete (managers). */
+export function MaterialActionButton({ data, onEdit, userRole, handler, userId, onDeleted }) {
+  const [dialog, setDialog] = useState<"view" | "delete" | null>(null);
   const canDelete = userRole === "ROLE_ADMIN" || userRole === "ROLE_SUB_ADMIN";
-  const supporters = Array.isArray(data?.supporters)
-    ? data.supporters
-    : data?.supporters?.data ?? [];
-
-  const handleDelete = async () => {
-    setIsDeleteOpen(false);
-    try {
-      await deleteMaterialMultiple([data.materialId]);
-      toast.success("Delete material successfully!", { position: "top-center" });
-      onDeleted?.();
-    } catch (err) {
-      console.error("Delete material failed:", err);
-      toast.error("Can't delete this material, please try again.", { position: "top-center" });
-    }
-  };
-
-  const toggleDropdown = () => {
-    setIsOpen(!isOpen);
-  };
-
-  const closeDropdown = () => {
-    setIsOpen(false);
-  };
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        closeDropdown();
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-    } else {
-      document.removeEventListener("mousedown", handleClickOutside);
-    }
-
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [isOpen]);
+  const canEdit = userRole !== "ROLE_USER" || Number(handler) === Number(userId);
+  const supporters = Array.isArray(data?.supporters) ? data.supporters : data?.supporters?.data ?? [];
 
   return (
-    <div>
-      <div className="inline-block pl-5" ref={dropdownRef}>
-        <button
-          type="button"
-          // className="right-5 w-8 h-8 items-center flex flex-row justify-right z-0 "
-          className=" right-0 w-8 h-8 flex items-center justify-right z-0 "
-          onClick={toggleDropdown}
-        >
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <path
-              fillRule="evenodd"
-              clipRule="evenodd"
-              d="M12 7C13.1046 7 14 6.10457 14 5C14 3.89543 13.1046 3 12 3C10.8954 3 10 3.89543 10 5C10 6.10457 10.8954 7 12 7Z"
-              fill="#7A7A9D"
-            />
-            <path
-              fillRule="evenodd"
-              clipRule="evenodd"
-              d="M12 14C13.1046 14 14 13.1046 14 12C14 10.8954 13.1046 10 12 10C10.8954 10 10 10.8954 10 12C10 13.1046 10.8954 14 12 14Z"
-              fill="#7A7A9D"
-            />
-            <path
-              fillRule="evenodd"
-              clipRule="evenodd"
-              d="M12 21C13.1046 21 14 20.1046 14 19C14 17.8954 13.1046 17 12 17C10.8954 17 10 17.8954 10 19C10 20.1046 10.8954 21 12 21Z"
-              fill="#7A7A9D"
-            />
-          </svg>
-        </button>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label={`Actions for ${data?.materialName}`}>
+            <MoreVertical />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-44">
+          <DropdownMenuItem onSelect={() => setDialog("view")}><Eye /> View detail</DropdownMenuItem>
+          {canEdit && <DropdownMenuItem onSelect={onEdit}><Pencil /> Edit</DropdownMenuItem>}
+          {canDelete && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={() => setDialog("delete")}><Trash2 /> Delete</DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
 
-        {isOpen && (
-          <div className="origin-top-right absolute right-0 w-44 rounded-lg shadow-lg bg-white ring-1 ring-black ring-opacity-5">
-            <ul
-              role="menu"
-              aria-orientation="vertical"
-              aria-labelledby="options-menu"
-            >
-              <li>
-                <a
-                  className="gap-5 flex px-5 py-2 text-sm hover:bg-gray-100 active:bg-gray-200 rounded-lg"
-                  role="menuitem"
-                  tabIndex={-1}
-                  onClick={() =>
-                    (document.getElementById(data.materialId) as HTMLDialogElement | null)?.showModal()
-                  }
-                >
-                  <Image
-                    src="/icons/detail.svg"
-                    alt="detail"
-                    height={22}
-                    width={22}
-                  />
-                  <p className="text-primary-text text-base font-semibold">
-                    View detail
-                  </p>
-                </a>
-              </li>
-              <hr />
-              <li>
-              <span className={`${userRole === "ROLE_USER" && handler !== userId ? "hidden" : ""}`}>
-                <a
-                  className='user_role gap-5 flex px-5 py-2 text-sm hover:bg-gray-100 active:bg-gray-200 rounded-lg'
-                  role="menuitem"
-                  tabIndex={-1}
-                  onClick={onEdit}
-                >
-                  <Image
-                    src="/icons/edit-blue.svg"
-                    alt="edit"
-                    height={24}
-                    width={24}
-                  />
-                  <p className="text-primary-text text-base font-semibold">
-                    Edit
-                  </p>
-                </a>
+      <Dialog open={dialog === "view"} onOpenChange={(o) => !o && setDialog(null)}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-semibold">{data?.materialName}</DialogTitle>
+            <DialogDescription>Material details</DialogDescription>
+          </DialogHeader>
+          <dl className="divide-y">
+            <Row icon={Hash} label="Quantity">{Number(data?.qty ?? 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}</Row>
+            <Row icon={Ruler} label="Unit">{data?.unit || "-"}</Row>
+            <Row icon={Calendar} label="Assigned">{data?.assignDate || "-"}</Row>
+            <Row icon={CalendarCheck} label="Due">{data?.dueDate || "-"}</Row>
+            <Row icon={UserRound} label="Handler">
+              {data?.handlerName ? <PersonChip name={data.handlerName} picture={data?.picture} /> : <span className="text-muted-foreground">No handler</span>}
+            </Row>
+            <Row icon={Users} label="Supporters">
+              {supporters.length ? (
+                <span className="flex flex-wrap gap-2">
+                  {supporters.map((s) => <PersonChip key={s.id ?? s.name} name={s.name} picture={s.avatar} />)}
                 </span>
-              </li>
-              {canDelete && (
-                <>
-                  <hr />
-                  <li>
-                    <a
-                      className="gap-5 flex px-5 py-2 text-sm hover:bg-gray-100 active:bg-gray-200 rounded-lg cursor-pointer"
-                      role="menuitem"
-                      tabIndex={-1}
-                      onClick={() => {
-                        closeDropdown();
-                        setIsDeleteOpen(true);
-                      }}
-                    >
-                      <Image
-                        src="/icons/delete-red.svg"
-                        alt="delete"
-                        height={24}
-                        width={24}
-                      />
-                      <p className="text-primary-text text-base font-semibold">
-                        Delete
-                      </p>
-                    </a>
-                  </li>
-                </>
+              ) : (
+                <span className="text-muted-foreground">No supporters</span>
               )}
-            </ul>
-          </div>
-        )}
-      </div>
+            </Row>
+          </dl>
+        </DialogContent>
+      </Dialog>
 
-      {data && (
-        <dialog id={data.materialId} className="modal">
-          <div className="modal-box w-11/12 max-w-xl">
-            <form method="dialog">
-              <button className="btn btn-sm btn-circle btn-ghost absolute right-2 top-2 mt-2 mr-2">
-                <Image
-                  src="/icons/cancel.svg"
-                  alt="cancel"
-                  className="w-7 h-7"
-                  width={7}
-                  height={7}
-                />
-              </button>
-            </form>
-
-            <div>
-              <h3 className="text-xl font-semibold text-primary-text mb-8">
-                Material Detail
-              </h3>
-
-              <div className="">
-                <div className="flex mb-3 gap-8">
-                  <div className="flex gap-4 text-sm font-semibold text-primary-text w-[30%]">
-                    <Image
-                      src="/icons/material.svg"
-                      alt="headler"
-                      className="h-5 w-5"
-                      width={5}
-                      height={5}
-                    />
-                    Material Name
-                  </div>
-                  <div className="text-large font-bold text-primary-text">
-                    {data?.materialName}
-                  </div>
-                </div>
-                <div className="flex mb-3 gap-8">
-                  <div className="flex gap-4 text-sm font-semibold text-primary-text w-[30%]">
-                    <Image
-                      src="/icons/quantity.svg"
-                      alt="qty"
-                      className="h-5 w-5"
-                      width={5}
-                      height={5}
-                    />
-                    Quantity
-                  </div>
-                  <div className="text-large font-bold text-primary-text">
-                    {Number(data?.qty ?? 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}
-                  </div>
-                </div>
-                <div className="flex mb-3 gap-8">
-                  <div className="flex gap-4 text-sm font-semibold text-primary-text w-[30%]">
-                    <Image
-                      src="/icons/quantity.svg"
-                      alt="unit"
-                      className="h-5 w-5"
-                      width={5}
-                      height={5}
-                    />
-                    Unit
-                  </div>
-                  <div className="text-large font-bold text-primary-text">
-                    {data?.unit || "-"}
-                  </div>
-                </div>
-                <div className="flex mb-3 gap-8">
-                  <div className="flex gap-4 text-sm font-semibold text-primary-text w-[30%]">
-                    <Image
-                      src="/icons/assign-date.svg"
-                      alt="assignDate"
-                      className="h-5 w-5"
-                      width={5}
-                      height={5}
-                    />
-                    Assign Date
-                  </div>
-                  <div className="text-large font-bold text-primary-text">
-                    {data?.assignDate}
-                  </div>
-                </div>
-                <div className="flex mb-3 gap-8">
-                  <div className="flex gap-4 text-sm font-semibold text-primary-text w-[30%]">
-                    <Image
-                      src="/icons/due-date.svg"
-                      alt="DueDate"
-                      className="h-5 w-5"
-                      width={5}
-                      height={5}
-                    />
-                    Due Date
-                  </div>
-                  <div className="text-large font-bold text-primary-text">
-                    {data?.dueDate}
-                  </div>
-                </div>
-                <div className="flex mb-3 gap-8">
-                  <div className="flex gap-4 text-sm font-semibold text-primary-text w-[30%]">
-                    <Image
-                      src="/icons/handler.svg"
-                      alt="headler"
-                      className="h-5 w-5"
-                      width={5}
-                      height={5}
-                    />
-                    Handler
-                  </div>
-                  {data?.handlerName ? (
-                    <PersonChip name={data.handlerName} picture={data?.picture} />
-                  ) : (
-                    <span className="text-sm text-gray-400">No handler</span>
-                  )}
-                </div>
-                <div className="flex mb-5 gap-8">
-                  <div className="flex gap-4 text-sm font-semibold text-primary-text w-[30%] shrink-0 items-center self-start pt-2">
-                    <img
-                      src="/icons/supporter.svg"
-                      alt=""
-                      className="w-5 h-5"
-                    />
-                    Supporter
-                  </div>
-                  <div className="gap-2 flex flex-wrap min-w-0">
-                    {supporters.length > 0 ? (
-                      <>
-                        {/* show at most 2 supporters, the rest collapse into "+N more" */}
-                        {supporters.slice(0, 2).map((supporter, index) => (
-                          <PersonChip
-                            key={supporter?.id ?? index}
-                            name={supporter?.name}
-                            picture={supporter?.avatar}
-                          />
-                        ))}
-                        {supporters.length > 2 && (
-                          <p
-                            className="w-full text-sm font-semibold text-gray-500 pl-1"
-                            title={supporters.slice(2).map((s) => s?.name).join(", ")}
-                          >
-                            ... +{supporters.length - 2} more
-                          </p>
-                        )}
-                      </>
-                    ) : (
-                      <span className="text-sm text-gray-400 pt-2">No supporter</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </dialog>
-      )}
-
-      <DeleteDialog
-        isOpen={isDeleteOpen}
-        onClose={() => setIsDeleteOpen(false)}
-        onDelete={handleDelete}
+      <ConfirmDialog
+        open={dialog === "delete"}
+        onOpenChange={(o) => !o && setDialog(null)}
+        image="/images/delete.svg"
+        title="Delete this material?"
+        onConfirm={async () => {
+          try {
+            await deleteMaterialMultiple([data.materialId]);
+            toast.success("Material deleted.");
+            onDeleted?.();
+          } catch {
+            toast.error("Can't delete this material. Please try again.");
+            return false;
+          }
+        }}
       />
-    </div>
+    </>
   );
 }

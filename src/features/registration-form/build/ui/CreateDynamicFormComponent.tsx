@@ -1,204 +1,184 @@
 "use client";
 
-import { NumberField } from "@/features/registration-form/build/ui/fields/NumberField";
-import { TextField } from "@/features/registration-form/build/ui/fields/TextField";
-import { Title } from "@/shared/ui/Title";
-import { BooleanField } from "@/features/registration-form/build/ui/fields/BooleanField";
-import { EmailField } from "@/features/registration-form/build/ui/fields/EmailField";
 import { useEffect, useState } from "react";
-import Image from "next/image";
-import { DateField } from "@/features/registration-form/build/ui/fields/DateField";
-import { getEventByIdAction, getEventFormAction, updateEventFormAction } from "@/entities/event/api/eventFormAction";
-import { InputCreate } from "@/features/registration-form/build/ui/InputCreate";
-import { toast } from "react-toastify";
-import { BooleanCreate } from "@/features/registration-form/build/ui/BooleanCreate";
+import { AtSign, Calendar, Hash, Loader2, Plus, Save, ToggleLeft, Type, X, type LucideIcon } from "lucide-react";
+import { toast } from "sonner";
+import { getEventByIdAction, updateEventFormAction } from "@/entities/event/api/eventFormAction";
+import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/kit/button";
+import { Input } from "@/shared/ui/kit/input";
+import { Label } from "@/shared/ui/kit/label";
+import { FormDialog } from "@/shared/ui/form-dialog";
 
-export const CreateDynamicForm = ({ id ,userRole }) => {
-  const [loading, setLoading] = useState(false);
-  const [popUp, setPopUp] = useState(false);
-  const [viewField, setViewField] = useState(null);
-  const [choosedField, setChoosedField] = useState([]);
-  const [confirmField, setConfirmField] = useState([
-    { fieldType: "name,Name" },
-    { fieldType: "number,Phone" }
-  ]);
-  const [addFieldNamePopup, setAddFieldNamePopup] = useState(false);
-  const [fieldName, setFieldName] = useState('');
+/** a form field is stored as "type,Label", e.g. "email,Email" */
+type FieldDef = { fieldType: string };
 
-  // Set data to view before confirm add btn
-  const parentFunc = (x) => {
-    setViewField(x);
-  };
+const FIELD_TYPES: { type: string; label: string; hint: string; icon: LucideIcon }[] = [
+  { type: "text", label: "Text", hint: "A short text answer", icon: Type },
+  { type: "number", label: "Number", hint: "Numbers only", icon: Hash },
+  { type: "date", label: "Date", hint: "Day, month and year", icon: Calendar },
+  { type: "boolean", label: "Yes / No", hint: "Yes or no, true or false", icon: ToggleLeft },
+  { type: "email", label: "Email", hint: "An email address", icon: AtSign },
+];
 
-  // Confirm field we need 
-  const handleAddClick = () => {
-    if (viewField != null) setAddFieldNamePopup(true);
-  };
+/** the first two fields (name and phone) every form keeps */
+const LOCKED = 2;
 
-  // Confirm fields, form and create form 
-  const handleFinishClick = () => {
-    if (choosedField.length !== 0) {
-      setConfirmField((prev) => [...prev, ...choosedField]);
-      setChoosedField([]);
-      setPopUp(false);
-    }
-  };
+const parse = (f: FieldDef) => {
+  const [type, ...rest] = f.fieldType.split(",");
+  return { type, name: rest.join(",") };
+};
 
-  // Another popup
-  const handleResetPopup = () => {
-    setAddFieldNamePopup(false);
-  };
+/** Read-only preview of one field, with a remove button for organizers. */
+function FieldPreview({ type, name, onRemove }: { type: string; name: string; onRemove?: () => void }) {
+  return (
+    <div className="relative space-y-2 rounded-2xl border bg-white p-4">
+      <p className="pr-8 text-sm font-semibold capitalize">{name}</p>
+      {type === "boolean" ? (
+        <div className="flex w-fit gap-1 rounded-xl bg-background-ui p-1 text-sm" aria-hidden="true">
+          <span className="rounded-lg bg-white px-6 py-1.5 shadow-sm">Yes</span>
+          <span className="px-6 py-1.5 text-muted-foreground">No</span>
+        </div>
+      ) : (
+        <Input disabled type={type === "number" ? "number" : type} placeholder={`Please enter your ${name.toLowerCase()}`} className="h-10 rounded-xl" aria-label={name} />
+      )}
+      {onRemove && (
+        <Button type="button" variant="ghost" size="icon-sm" onClick={onRemove} aria-label={`Remove field ${name}`}
+          className="absolute top-2 right-2 rounded-full text-destructive hover:bg-soft-red-ui hover:text-destructive">
+          <X />
+        </Button>
+      )}
+    </div>
+  );
+}
 
-  const handleAddFieldName = () => {
-    const newField = {
-      fieldType: `${viewField},${fieldName}`
-    };
-    if (fieldName !== '') {
-      if (viewField != null) {
-        setConfirmField((prev) => [...prev, newField]);
-        setChoosedField((prev) => [...prev, newField]);
-      }
-    }
-    setViewField(null);
-    setFieldName('');
-    setAddFieldNamePopup(false);
-    setPopUp(false);
-  };
-
-  const notify = (status, detail) => {
-    if (status === "OK") {
-      toast.success("Form has been created successfully", {
-        position: "top-center"
-      });
-    } else if (status === 400) {
-      toast.error(`Can't create form, ${detail}`, {
-        position: "top-center"
-      });
-    }
-  };
-
-  const handleCreateForm = async (id) => {
-    setLoading(true);
-    const pushData = {
-      data: {
-        form: confirmField
-      }
-    };
-    const res = await updateEventFormAction(pushData, id);
-    notify(res?.status, res?.detail);
-    setChoosedField([]);
-    setLoading(false);
-  };
-
-  const getFormData = async (id) => {
-    const res = await getEventByIdAction(id);
-    setConfirmField(res?.payload?.form?.form || []);
-  };
-
-  const handleRemove = (index) => {
-    setConfirmField((prev) => prev.filter((x, i) => i !== index));
-    setChoosedField(confirmField)
-    toast.info(`Removed item ${index + 1}`, {
-      position: "top-center"
-    });
-  };
+/** Builds an event's registration form: preview of the fields, add/remove, save. */
+export const CreateDynamicForm = ({ id, userRole }) => {
+  const canEdit = userRole !== "ROLE_USER";
+  const [fields, setFields] = useState<FieldDef[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [type, setType] = useState<string | null>(null);
+  const [name, setName] = useState("");
 
   useEffect(() => {
-    getFormData(id);
-  }, []);
+    getEventByIdAction(id)
+      .then((res) => setFields(res?.payload?.form?.form || []))
+      .catch(() => toast.error("Can't load the registration form."))
+      .finally(() => setLoaded(true));
+  }, [id]);
+
+  const openAdd = (o: boolean) => {
+    setOpen(o);
+    if (o) {
+      setType(null);
+      setName("");
+    }
+  };
+
+  const addField = () => {
+    if (!type || !name.trim()) return;
+    setFields((prev) => [...prev, { fieldType: `${type},${name.trim()}` }]);
+    setDirty(true);
+    setOpen(false);
+  };
+
+  const removeField = (index: number) => {
+    setFields((prev) => prev.filter((_, i) => i !== index));
+    setDirty(true);
+  };
+
+  const save = async () => {
+    setSaving(true);
+    const res = await updateEventFormAction({ data: { form: fields } }, id);
+    setSaving(false);
+    if (res?.status === "OK") {
+      toast.success("Registration form saved.");
+      setDirty(false);
+    } else {
+      toast.error(`Can't save the form. ${res?.detail ?? ""}`.trim());
+    }
+  };
 
   return (
-    <>
-      <div className="space-y-6">
-        <div className="p-5 w-full rounded-3xl h-[33%] bg-white shadow-soft">
-          <div className="text-primary-text font-semibold text-xl flex mb-4 content-center gap-2 ">
-            <div className="content-center">
-              <img
-                src="https://em-content.zobj.net/source/microsoft-teams/337/card-index_1f4c7.png"
-                alt=""
-                className="h-4"
-              />
-            </div>
-            <p>Contact Information</p>
-          </div>
-          <div className="grid gap-4 mt-5 ">
-            <div className="grid grid-cols-2 gap-4">
-              {confirmField.map((x, index) => {
-                const [inputType, inputName] = x.fieldType.split(",");
-                return (
-                  <>
-                    {inputType === 'boolean' ? (
-                      <BooleanCreate name={inputName} id={index} func={handleRemove} />
-                    ) : (
-                      <InputCreate key={index} id={index} type={inputType} name={inputName} func={handleRemove} />
+    <div className="space-y-5">
+      <p className="text-sm text-muted-foreground">Attendees fill in these fields when they register for the event.</p>
+
+      {!loaded ? (
+        <div className="flex justify-center py-8"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label="Loading form" /></div>
+      ) : fields.length === 0 ? (
+        <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">No fields yet.</p>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {fields.map((f, index) => {
+            const { type: t, name: n } = parse(f);
+            return (
+              <FieldPreview key={`${f.fieldType}-${index}`} type={t} name={n}
+                onRemove={canEdit && index >= LOCKED ? () => removeField(index) : undefined} />
+            );
+          })}
+        </div>
+      )}
+
+      {canEdit && (
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <FormDialog
+            open={open}
+            onOpenChange={openAdd}
+            title="Add a field"
+            description="Choose the kind of answer, then name the field."
+            trigger={
+              <Button variant="outline" className="h-11 rounded-full border-purple-text px-6 text-purple-text hover:bg-secondary hover:text-purple-text">
+                <Plus aria-hidden="true" /> Add field
+              </Button>
+            }
+          >
+            <form onSubmit={(e) => { e.preventDefault(); addField(); }} className="space-y-5">
+              <div role="radiogroup" aria-label="Field type" className="grid gap-3 sm:grid-cols-2">
+                {FIELD_TYPES.map(({ type: t, label, hint, icon: Icon }) => (
+                  <button
+                    key={t}
+                    type="button"
+                    role="radio"
+                    aria-checked={type === t}
+                    onClick={() => setType(t)}
+                    className={cn(
+                      "flex items-start gap-3 rounded-2xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      type === t ? "border-primary bg-secondary" : "hover:bg-accent/50",
                     )}
-                  </>
-                );
-              })}
-            </div>
-          </div>
-          <div className="flex items-center gap-4 justify-end mt-6">
-            <button onClick={() => setPopUp(true)}  className={`${userRole == "ROLE_USER" && "hidden"} rounded-2xl w-32 border-purple-text border-1px text-purple-text font-semibold antialiased py-3 h-full`}>
-              Add field
-            </button>
-            {choosedField.length !== 0 && (
-              <button onClick={() => handleCreateForm(id)} className="rounded-2xl w-32 border-purple-text border-1px text-white bg-purple-text font-semibold antialiased py-3 h-full flex justify-center">
-                <p className={`${!loading ? 'block' : 'hidden'}`}>Save</p>
-                <div className={`loader ${loading ? 'block' : 'hidden'}`}></div>
-              </button>
-            )}
-          </div>
+                  >
+                    <Icon className="mt-0.5 size-5 shrink-0 text-purple-text" aria-hidden="true" />
+                    <span>
+                      <span className="block font-medium">{label}</span>
+                      <span className="block text-sm text-muted-foreground">{hint}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {type && (
+                <div className="space-y-2">
+                  <Label htmlFor="field-name">Field name</Label>
+                  <Input id="field-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Company name" className="h-11 rounded-xl" />
+                </div>
+              )}
+              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <Button type="button" variant="outline" onClick={() => setOpen(false)} className="h-11 rounded-full px-6">Cancel</Button>
+                <Button type="submit" disabled={!type || !name.trim()} className="h-11 rounded-full px-6">
+                  <Plus aria-hidden="true" /> Add
+                </Button>
+              </div>
+            </form>
+          </FormDialog>
+          {dirty && (
+            <Button onClick={save} disabled={saving} className="h-11 min-w-32 rounded-full px-6">
+              {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Save aria-hidden="true" />}
+              Save form
+            </Button>
+          )}
         </div>
-      </div>
-      {/* popup form */}
-      <div className={`${!popUp ? `hidden` : `flex`} fixed top-0 left-0 h-full w-full bg-black/25 backdrop-blur-sx flex-col justify-center items-center z-50`}>
-        {/* add field form  */}
-        <div className={`${!addFieldNamePopup ? `block` : `hidden`} bg-white w-1/2 h-auto py-6 px-8 rounded-3xl mx-auto space-y-6`}>
-          <div className="flex justify-between">
-            <Title title={"Choose field for your form"} />
-            <svg onClick={() => setPopUp(false)} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-6 h-6 cursor-pointer">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-            </svg>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <TextField parentFunc={parentFunc} />
-            <NumberField parentFunc={parentFunc} />
-            <DateField parentFunc={parentFunc} />
-            <BooleanField parentFunc={parentFunc} />
-            <EmailField parentFunc={parentFunc} />
-          </div>
-          <hr />
-          <div className="space-x-3 flex justify-end">
-            <button onClick={() => handleAddClick()} className="flex items-center justify-center gap-2 rounded-2xl w-32 bg-purple-text text-white py-3">
-              <Image src="/icons/add.svg" alt="Add Icon" width={20} height={20} priority />
-              Add
-            </button>
-          </div>
-        </div>
-        {/* pop up add field name  */}
-        <div className={`${addFieldNamePopup ? `block` : `hidden`} bg-white w-2/5 h-auto py-6 px-8 rounded-2xl mx-auto space-y-6 z-50`}>
-          <div className="flex justify-between">
-            <Title title={"Add name for your chosen field"} />
-            <svg onClick={() => handleResetPopup()} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-6 h-6 cursor-pointer">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-            </svg>
-          </div>
-          <div>
-            <input
-              onChange={(e) => setFieldName(e.target.value)}
-              value={fieldName}
-              type="text"
-              className="bg-gray-50 px-4 py-2 rounded-2xl border border-slate-200 focus:outline-hidden w-full"
-            />
-          </div>
-          <div className="space-x-3 flex justify-end">
-            <button onClick={() => handleAddFieldName()} className="px-4 py-3 flex items-center gap-2 rounded-2xl bg-green-ui duration-300 text-white">
-              <Image src="/icons/edit.svg" alt="Add Icon" width={20} height={20} priority />
-              Confirm
-            </button>
-          </div>
-        </div>
-      </div>
-    </>
+      )}
+    </div>
   );
 };
