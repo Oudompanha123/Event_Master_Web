@@ -51,6 +51,20 @@ Rules to keep the structure working:
 3. **In server components** (files without `"use client"`), import client components from their own file, for example `@/features/auth/login/ui/LoginComponent`. If a server component imports a slice's `index.ts`, Next.js ships every client component that index re-exports to that page.
 4. **Entities may use each other's `api/`** where a server action needs it (duplicating an event also copies its agenda and materials). Keep UI cross-imports between slices of the same layer out.
 
+### Client-side data: services + React Query hooks
+
+Client components load and change data through [TanStack Query](https://tanstack.com/query) hooks built on an axios client. Server components and server actions keep calling `API_URL` directly with `headerToken()`.
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| `http` | `shared/api/http.ts` | axios instance. Adds the session's API token, turns every failure into an `ApiError` (`{ message, status, fieldErrors }`, read from Spring's ProblemDetail) and signs out on 401. |
+| `/backend/*` rewrite | `next.config.mjs` | `http` calls `/backend/...` on this app; Next.js proxies it to `API_URL`. Browsers never need the API's address and there is no CORS to set up. `API_URL` must be set at build time. |
+| `QueryProvider` | `app/_providers/QueryProvider.tsx` | One `QueryClient` per tab: 30 s `staleTime`, no retries on 4xx, a toast for mutations without their own `onError`. |
+| `<entity>Api` | `entities/<entity>/api/<entity>-api.ts` | Plain async functions per endpoint (`agendaApi.getByEvent`, `organizationApi.update`...). |
+| hooks | `entities/<entity>/model/use<Entity>.ts` | `useQuery` / `useMutation` wrappers plus the entity's query keys; mutations invalidate or update the cache, so every screen showing that data refreshes. Exported from the slice's `index.ts`. |
+
+Already on this pattern: categories (`useCategories`), the organization (`useOrganizationQuery`, `useUpdateOrganization`, shared by the navbar and the organization page) and the event agenda (`useAgendaQuery` plus create/update/delete). To add one, write the `*-api.ts` service, then the hooks next to it in `model/`, following `entities/agenda`.
+
 ## Local CI
 
 `git push` runs the local CI first and stops the push if a check fails. `yarn install` turns this on, through the `prepare` script, which points git at `.githooks/`.

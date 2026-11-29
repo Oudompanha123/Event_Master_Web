@@ -2,12 +2,14 @@
 
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import deleteAgenda from "@/entities/agenda/api/deleteAgendaAction";
+import { useDeleteAgenda } from "@/entities/agenda";
+import { isApiError } from "@/shared/api/types";
 import { Button } from "@/shared/ui/kit/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
-/** Deletes the event's whole agenda (after confirmation). */
-export function DeleteButton({ id, onDeleteSuccess }: { id: string | number; onDeleteSuccess: () => void }) {
+/** Deletes the event's whole agenda (after confirmation). The agenda list refreshes by itself. */
+export function DeleteButton({ id }: { id: string | number }) {
+  const deleteAgenda = useDeleteAgenda(id);
   return (
     <ConfirmDialog
       trigger={
@@ -20,11 +22,10 @@ export function DeleteButton({ id, onDeleteSuccess }: { id: string | number; onD
       description="All of its sessions are removed."
       onConfirm={async () => {
         try {
-          await deleteAgenda(id);
+          await deleteAgenda.mutateAsync(undefined);
           toast.success("Agenda deleted.");
-          onDeleteSuccess();
-        } catch {
-          toast.error("Can't delete the agenda. Please try again.");
+        } catch (error) {
+          toast.error(isApiError(error) ? error.message : "Can't delete the agenda. Please try again.");
           return false;
         }
       }}

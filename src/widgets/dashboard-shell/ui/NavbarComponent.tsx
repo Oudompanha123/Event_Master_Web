@@ -10,7 +10,7 @@ import defaultProfile from "../../../../public/images/default-profile.jpg"
 import { NotificationMenu } from "./NotificationMenu"
 import { CreateEventButton } from "@/features/event/create"
 import { getEventByIdAction } from "@/entities/event/api/eventFormAction"
-import { getOrganizationAction } from "@/entities/organization/api/orgAction"
+import { useOrganizationQuery } from "@/entities/organization"
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/kit/avatar"
 import { Button } from "@/shared/ui/kit/button"
 import {
@@ -68,18 +68,9 @@ export const NavbarComponent = ({ className, onMenuClick }: { className?: string
         getEventByIdAction(eventId).then((res) => setEventName(res?.payload?.eventName))
     }, [onEventPage, eventId])
 
-    // The token's organization is a snapshot from login time; load the live one,
-    // and pick up edits made on the organization profile page.
-    const [org, setOrg] = useState<any>(null)
-    useEffect(() => {
-        if (status !== "authenticated") return
-        getOrganizationAction()
-            .then((res) => res?.payload && setOrg(res.payload))
-            .catch((err) => console.error("Error loading organization: ", err))
-        const onUpdated = (e) => e.detail && setOrg(e.detail)
-        window.addEventListener("organization-updated", onUpdated)
-        return () => window.removeEventListener("organization-updated", onUpdated)
-    }, [status])
+    // The token's organization is a snapshot from login time; the live one comes from the shared
+    // React Query cache, which the organization profile page updates when it saves.
+    const { data: org } = useOrganizationQuery(status === "authenticated")
     const orgName = org?.orgName ?? userInfo?.organization?.orgName
     const orgLogo = org?.logo ?? userInfo?.organization?.logo
     const logoSrc = orgLogo && /^(http|https):\/\//.test(orgLogo) ? orgLogo : defaultProfile.src

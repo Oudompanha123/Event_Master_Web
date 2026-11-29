@@ -2,23 +2,24 @@
 import { useState } from "react";
 import { Pencil } from "lucide-react";
 import { toast } from "sonner";
-import updateAgenda from "@/entities/agenda/api/updateAgendaAction";
+import { useUpdateAgenda } from "@/entities/agenda";
+import { isApiError } from "@/shared/api/types";
 import { Button } from "@/shared/ui/kit/button";
 import { FormDialog } from "@/shared/ui/form-dialog";
 import { AgendaEditor, type AgendaItem } from "./AgendaEditor";
 
-/** "Edit agenda": opens the current sessions for editing. */
-export function UpdateAgendaButton({ id, agenda, onUpdateSuccess }: { id: string | number; agenda: AgendaItem[]; onUpdateSuccess: () => void }) {
+/** "Edit agenda": opens the current sessions for editing. The agenda list refreshes by itself. */
+export function UpdateAgendaButton({ id, agenda }: { id: string | number; agenda: AgendaItem[] }) {
   const [open, setOpen] = useState(false);
+  const updateAgenda = useUpdateAgenda(id);
 
   const onSubmit = async (items: AgendaItem[]) => {
     try {
-      await updateAgenda({ agenda: items }, id);
+      await updateAgenda.mutateAsync(items);
       toast.success("Agenda updated.");
       setOpen(false);
-      onUpdateSuccess();
-    } catch {
-      toast.error("Can't update the agenda. Please try again.");
+    } catch (error) {
+      toast.error(isApiError(error) ? error.message : "Can't update the agenda. Please try again.");
     }
   };
 
