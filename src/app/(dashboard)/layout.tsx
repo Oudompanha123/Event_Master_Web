@@ -9,10 +9,7 @@ import { redirect } from "next/navigation";
 export const metadata = {
   title: "Dashboard",
   description:
-    "EventMaster is a comprehensive, user-friendly event management system that streamlines every aspect of event planning and execution.",
-  icons: {
-    icon: "/images/event-master-2.png",
-  },
+    "EventMaster is a comprehensive, user-friendly event management system that streamlines every aspect of event planning and execution."
 };
 
 export default async function DashboardLayout({ children }) {
