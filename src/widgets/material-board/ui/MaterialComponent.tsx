@@ -1,7 +1,7 @@
 "use client";
-import React, { useEffect, useState } from "react";
-import Image from "next/image";
-import { AddSquare } from "@/shared/ui/icons";
+import { useEffect, useState } from "react";
+import { Loader2, Plus, Save, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import fetchMaterialData from "@/entities/material/api/fetchMaterialAction";
 import CreateMultipleMaterial from "@/entities/material/api/createMaterialMultipleAction";
 import { getAllMemberForMaterialCreateService } from "@/entities/member/api/memberService";
@@ -9,8 +9,8 @@ import deleteMaterialMultiple from "@/entities/material/api/deleteMaterialMultip
 import fetchMaterialCount from "@/entities/material/api/fetchCountMaterialAction";
 import { CountMaterialComponent } from "@/widgets/material-board/ui/CountMaterailComponent";
 import { getAllAssetNoPageAction } from "@/entities/asset/api/handleAssetInput";
-import { toast } from "react-toastify";
-import DeleteDialog from "@/shared/ui/DeleteDialog";
+import { Button } from "@/shared/ui/kit/button";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { searchMaterialByName } from "@/entities/material/api/materialService";
 import { SearchMaterialComponent } from "@/features/material/search";
 import { MaterialTable } from "@/widgets/material-board/ui/MaterialTable";
@@ -71,17 +71,18 @@ export default function MaterialComponent({
 
   const fetchData = async () => {
     const res = await getAllMemberForMaterialCreateService();
-    setMemberData(res.payload);
+    setMemberData(res?.payload);
   };
 
   useEffect(() => {
-    fetchMaterial(), fetchData(), fatchAsset(), fetchCountMaterial();
+    // each loader fails on its own (e.g. a 404 when the event has no materials yet)
+    [fetchMaterial, fetchData, fatchAsset, fetchCountMaterial].forEach((load) => load().catch((err) => console.error(err)));
     // refetch only after something changed on the server (save, update, delete);
     // ticking checkboxes or opening the delete dialog doesn't reload the list
   }, [saveSuccess, cancelUpdate]);
 
   useEffect(() => {
-    searchNameMaterial();
+    searchNameMaterial().catch((err) => console.error(err));
   }, [query]);
 
   const handleSearch = (query) => {
@@ -99,20 +100,10 @@ export default function MaterialComponent({
     setRows((prevRows) => prevRows.filter((row) => row.id !== rowId));
   };
 
-  const handleSelectAllChange = (event) => {
-    setSelectAllChecked(event.target.checked);
-
-    if (event.target.checked) {
-      // Combine rows and data only if they are defined
-      const allRowIds = [
-        ...(data || []), // Use empty array if data is null or undefined
-        ...(rows || []), // Use empty array if rows is null or undefined
-      ].map((row) => row.id || row.materialId);
-
-      setCheckedRows(allRowIds);
-    } else {
-      setCheckedRows([]);
-    }
+  const handleSelectAllChange = (checked: boolean) => {
+    setSelectAllChecked(checked);
+    // saved rows (materialId) and new rows (id)
+    setCheckedRows(checked ? [...(data || []), ...(rows || [])].map((row) => row.id || row.materialId) : []);
   };
 
   const addNewRow = () => {
@@ -161,14 +152,16 @@ export default function MaterialComponent({
       // Filter out new rows with 'new_' prefix from rows
       setRows(rows.filter((row) => !newIds.includes(row.id)));
       setCheckedRows([]);
-      success("Delete materail selected successfully!");
+      success("Selected materials deleted.");
       setSelectAllChecked(false); // Uncheck the "Select All" checkbox
       handleClearSearch();
       if (idsToDelete.length > 0) handleCancelUpdate(); // reload list and counts
       // alert("Selected materials deleted successfully!");
     } catch (error) {
       console.error("Error deleting materials:", error);
+      toast.error("Can't delete the selected materials. Please try again.");
       setIsLoading(false);
+      return false; // keep the confirmation open
       // alert("Failed to delete materials.");
     }
   };
@@ -222,7 +215,7 @@ export default function MaterialComponent({
     // validate every row (name, qty, unit, due date) before sending anything
     const rowErrors = validateInputs(rows);
     if (rowErrors.some((e) => e.name || e.qty || e.unit || e.dueDate)) {
-      error("Invalid! Please input all required fields.");
+      error("Please fill in every required field.");
       return;
     }
 
@@ -230,29 +223,20 @@ export default function MaterialComponent({
     setIsLoading(true);
     try {
       await CreateMultipleMaterial(materials);
-      success("Create Materail succussfully!");
+      success("Materials created.");
       setRows([]);
       setErrors([]);
       setSaveSuccess((prev) => !prev); // toggle so the list always refetches
     } catch (err) {
       console.error("Create material failed:", err);
-      error(`Unsuccussfully! ${typeof err === "string" ? err : err?.message ?? "input data is invalid!"}`);
+      error(`Can't create the materials. ${typeof err === "string" ? err : err?.message ?? "Please check the data."}`);
     } finally {
       setIsLoading(false);
     }
   };
 
-  function success(message) {
-    toast.success(message, {
-      position: "top-center",
-    });
-  }
-
-  function error(message) {
-    toast.error(message, {
-      position: "top-center",
-    });
-  }
+  const success = (message: string) => toast.success(message);
+  const error = (message: string) => toast.error(message);
 
   const handleClearSearch = () => {
     setSearchQuery("");
@@ -260,76 +244,37 @@ export default function MaterialComponent({
     setSearchMaterial([]);
   };
 
-  //return when there have material or create new material
+  const canManage = userRole !== "ROLE_USER";
+
   return (
-    <>
-      <div className="text-primary-text font-semibold text-2xl mb-5 mt-10">
-        Material Management
-      </div>
-      {/* Render show Count material card component */}
+    <div className="space-y-5">
+      <h2 className="text-xl font-semibold text-primary-text sm:text-2xl">Materials</h2>
       <CountMaterialComponent data={dataCount} />
-      <div className="flex justify-between mt-5 h-14 w-full gap-1">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <SearchMaterialComponent
           handleSearch={handleSearch}
           handleClearSearch={handleClearSearch}
           initialQuery={searchQuery}
         />
-        {/* Delete both material in Database and new row for create new material */}
-        <div className="gap-2 flex">
+        <div className="flex flex-wrap gap-2">
+          {/* delete both saved materials and unsaved new rows */}
           {checkedRows.length > 0 && (
-            <>
-              <button
-                onClick={() => setIsDeleteDialogOpen(true)}
-                className="flex bg-red-600 hover:duration-300 transition-all text-white border w-28 h-11 rounded-2xl font-medium text-xs lg:text-base justify-center items-center gap-1"
-              >
-                {!isLoading ? (
-                  <>
-                    <Image
-                      className=""
-                      src="/icons/delete.svg"
-                      alt="Delete"
-                      width={25}
-                      height={25}
-                      priority
-                    />
-                    <p className="text-white">Delete</p>
-                  </>
-                ) : (
-                  <div className="loader"></div>
-                )}
-              </button>
-            </>
+            <Button variant="destructive" onClick={() => setIsDeleteDialogOpen(true)} disabled={isLoading} className="h-11 rounded-full px-5">
+              <Trash2 aria-hidden="true" /> Delete ({checkedRows.length})
+            </Button>
           )}
-
-          {/* Save Create new material (Post multiple rows) */}
+          {/* save the new rows in one request */}
           {rows.length > 0 && (
-            <button
-              type="submit"
-              className="px-6 h-11 rounded-2xl border-1px border-borderUi flex items-center justify-center gap-3 bg-blue-700 w-32 hover:border-blue-ui hover:bg-blue-800"
-              onClick={handleSave}
-            >
-              {/* <AddSquare size="24" variant="Bold" className="text-white" /> */}
-              {!isLoading ? (
-                <p className="text-white">Save</p>
-              ) : (
-                <div className="loader"></div>
-              )}
-            </button>
+            <Button onClick={handleSave} disabled={isLoading} className="h-11 rounded-full bg-blue-ui px-5 hover:bg-blue-ui/90">
+              {isLoading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Save aria-hidden="true" />}
+              Save {rows.length > 1 ? `${rows.length} materials` : "material"}
+            </Button>
           )}
-
-          {/* Create new Material button */}
-          <button
-            // type="submit"
-            onClick={addNewRow}
-            className={`${
-              userRole == "ROLE_USER" && "hidden"
-            } button_new hover:bg-purple-text hover:duration-300 transition-all hover:text-white border-1px border-purple-text h-11 w-12 justify-center text-purple-text rounded-3xl md:px-4 md:py-2.5 flex items-center space-x-3 md:w-40`}
-          >
-            <AddSquare size="24" variant="Bold" className="" />
-            <p className="text-xs lg:text-base hidden md:block  lg:w-[140px]">
-              New Material
-            </p>
-          </button>
+          {canManage && (
+            <Button variant="outline" onClick={addNewRow} className="h-11 rounded-full border-purple-text px-5 text-purple-text hover:bg-secondary hover:text-purple-text">
+              <Plus aria-hidden="true" /> New Material
+            </Button>
+          )}
         </div>
       </div>
       <MaterialTable
@@ -352,14 +297,13 @@ export default function MaterialComponent({
         isSearching={Boolean(query)}
       />
 
-      <DeleteDialog
-        isOpen={isDeleteDialogOpen}
-        onClose={() => setIsDeleteDialogOpen(false)}
-        onDelete={() => {
-          deleteSelectedRows();
-          setIsDeleteDialogOpen(false);
-        }}
+      <ConfirmDialog
+        open={isDeleteDialogOpen}
+        onOpenChange={setIsDeleteDialogOpen}
+        image="/images/delete.svg"
+        title={`Delete ${checkedRows.length} selected material${checkedRows.length === 1 ? "" : "s"}?`}
+        onConfirm={deleteSelectedRows}
       />
-    </>
+    </div>
   );
 }
