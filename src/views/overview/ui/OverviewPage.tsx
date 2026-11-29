@@ -7,7 +7,6 @@ import { getServerSession } from "next-auth"
 import { authOption } from "@/shared/config/auth"
 import { jwtDecode } from "jwt-decode"
 import { Suspense } from "react"
-import 'react-toastify/dist/ReactToastify.css';
 import { CategoryTable } from "@/widgets/category-table/ui/CategoryTable";
 import { PageSection } from "@/shared/ui/page-section";
 

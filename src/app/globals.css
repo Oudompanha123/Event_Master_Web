@@ -4,11 +4,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* daisyUI 5 (Tailwind v4 plugin). Kept while components move to shadcn/ui; removed in the last phase. */
-@plugin "daisyui" {
-  themes: light --default;
-}
-
 /* ---------------------------------------------------------------------------------------------
    Brand tokens (each one becomes utilities: --color-purple -> bg-purple, text-purple, ...)
    --------------------------------------------------------------------------------------------- */
