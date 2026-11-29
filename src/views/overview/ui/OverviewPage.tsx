@@ -7,8 +7,8 @@ import { getServerSession } from "next-auth"
 import { authOption } from "@/shared/config/auth"
 import { jwtDecode } from "jwt-decode"
 import { Suspense } from "react"
-import 'react-toastify/dist/ReactToastify.css';
 import { CategoryTable } from "@/widgets/category-table/ui/CategoryTable";
+import { PageSection } from "@/shared/ui/page-section";
 
 const Page = async (props) => {
   const searchParams = await props.searchParams;
@@ -66,30 +66,27 @@ const Page = async (props) => {
                     <h2 className="text-white text-2xl font-bold w-4/5">Let's manage your event with us</h2>
                     <p className="text-xs lg:text-sm text-white w-4/5 absolute z-20 leading-relaxed!">
                         Forge a Strategic Alliance with Our Esteemed Team,
-                        Renowned htmlFor Its Meticulous Approach to Event Planning,
+                        Renowned for Its Meticulous Approach to Event Planning,
                         Impeccable Execution, and the Ability to Craft Timeless
                         Experiences That Will Resonate Long After the Occasion.
                     </p>
-                    <p className="text-xs lg:text-sm text-white w-4/5 opacity-0">
+                    <p aria-hidden="true" className="text-xs lg:text-sm text-white w-4/5 invisible">
                         Forge a Strategic Alliance with Our Esteemed Team,
-                        Renowned htmlFor Its Meticulous Approach to Event Planning,
+                        Renowned for Its Meticulous Approach to Event Planning,
                         Impeccable Execution, and the Ability to Craft Timeless
                         Experiences That Will Resonate Long After the Occasion.
                     </p>
                     <Getstart className={`absolute z-20 mt-6 ${userRole !== 'ROLE_ADMIN' && userRole !== 'ROLE_SUB_ADMIN' ? 'hidden' : ''}`} />
-                    <Getstart className={`opacity-0 mt-6 ${userRole !== 'ROLE_ADMIN' && userRole !== 'ROLE_SUB_ADMIN' ? 'hidden' : ''}`} />
+                    <Getstart aria-hidden="true" tabIndex={-1} className={`invisible mt-6 ${userRole !== 'ROLE_ADMIN' && userRole !== 'ROLE_SUB_ADMIN' ? 'hidden' : ''}`} />
                     <div className="absolute -bottom-56 rotate-[13.5deg] right-0 h-80 w-80 bg-[#AD9CFF] rounded-radius64 z-0"></div>
                     <div className="absolute -bottom-72 rotate-[13.5deg] -right-12 h-80 w-80 bg-[#9782FF] rounded-radius64 z-0"></div>
                 </div>
             </section>
             <section className="w-full h-fit">
-                <div className="space-y-8 rounded-3xl p-6 border-2 border-slate-100 bg-white">
-                    <div className="flex justify-between items-center">
-                        <h2 className="md:text-lg xl:text-xl font-semibold text-primary-text">Event Category</h2>
-                        <div className={`${userRole == 'ROLE_USER' ? 'hidden' : 'block'}`}>
-                            <CreateCategoryButton />
-                        </div>
-                    </div>
+                <PageSection
+                    title="Event Category"
+                    actions={userRole !== 'ROLE_USER' ? <CreateCategoryButton /> : undefined}
+                >
                     <Suspense>
                         <CategoryTable
                             data={cateData?.payload}
@@ -97,7 +94,7 @@ const Page = async (props) => {
                             userRole={userRole}
                         />
                     </Suspense>
-                </div>
+                </PageSection>
             </section>
         </div>
     )

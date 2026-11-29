@@ -1,85 +1,41 @@
 'use client'
 
-import { deleteUserRequestAction, updateUserRequestAction } from "@/entities/user-request/api/userRequestAction";
-import { RxCross2 } from "react-icons/rx"
+import { Check, X } from "lucide-react"
+import { toast } from "sonner"
+import { deleteUserRequestAction, updateUserRequestAction } from "@/entities/user-request/api/userRequestAction"
+import { Button } from "@/shared/ui/kit/button"
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog"
 
-export const RegisterActionComponent = ({ memberId }) => {
-    const handleUpdate = async () => {
-        await updateUserRequestAction(memberId);
-    }
-    const handleDelete = async () => {
-        await deleteUserRequestAction(memberId);
-    }
-    return (
-        <div className="flex gap-3">
-            <div>
-                <button className="px-5 py-2 bg-green-ui text-white rounded-full text-xs lg:text-base" value="update"
-                 onClick={() => (document.getElementById(`approve_user_action_${memberId}`) as HTMLDialogElement | null)?.showModal()}>Approve</button>
-                <dialog id={`approve_user_action_${memberId}`} className="modal">
-                    <div className="modal-box w-[310px] justity-center  ">
-                        <form method="dialog" className="justify-end flex">
-                            <button type="submit">
-                                <RxCross2 className="absolute right-[20px] top-[20px] w-6 h-6 " />
-                            </button>
-                        </form>
-                        <div className="justify-center flex">
-                            <img src="/images/accept.svg" alt="accept" className="w-[58%] mb-3" />
-                        </div>
-                        <p className="justify-center w-full flex text-primary-text font-bold  text-lg  text-center">
-                            Are you sure,you want to
-                        </p>
-                        <p className="justify-center w-full flex text-primary-text font-bold  text-lg  text-center">
-                            approve this user?
-                        </p>
-                        <div className="modal-action flex justify-center">
-                            {/* <div className="flex space-x-6 justify-center mb-4 mt-3">
-                                <Link className="bg-green-ui h-9 text-white w-[100px] font-semibold rounded-full py-2 px-9" href={'#'}>Yes</Link>
-                                <button onClick={() => (document.getElementById(`approve_user_actin_${memberId}`) as HTMLDialogElement | null)?.close()} className="bg-red-ui h-9 text-white w-[100px] font-semibold rounded-full py-2 px-9">No</button>
-                            </div> */}
-                            <form method="dialog" className=" flex justify-around w-full mb-4 mt-3 px-3">
-                                <button onClick={handleUpdate} className=" h-9 rounded-3xl bg-red-600  w-[100px] hover:bg-red-700" value="yes">
-                                    <p className="text-white font-semibold">Yes</p>
-                                </button>
-                                <button className="h-9 rounded-3xl bg-[#888888] w-[100px] hover:bg-gray-500" value="cancel">
-                                    <p className="text-white font-semibold">No</p>
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-                </dialog>
-            </div>
-            <div>
-                <button className="px-5 py-2 bg-red-ui text-white rounded-full text-xs lg:text-base" value="delete"
-                onClick={() => (document.getElementById(`reject_user_action_${memberId}`) as HTMLDialogElement | null)?.showModal()}>Reject</button>
-                <dialog id={`reject_user_action_${memberId}`} className="modal">
-                    <div className="modal-box w-[310px] justity-center  ">
-                        <form method="dialog" className="justify-end flex">
-                            <button type="submit">
-                                <RxCross2 className="absolute right-[20px] top-[20px] w-6 h-6 " />
-                            </button>
-                        </form>
-                        <div className="justify-center flex">
-                            <img src="images/delete.svg" alt="delete" className="w-[58%] mb-3" />
-                        </div>
-                        <p className="justify-center w-full flex text-primary-text font-bold  text-lg  text-center">
-                            Are you sure,you want to
-                        </p>
-                        <p className="justify-center w-full flex text-primary-text font-bold  text-lg  text-center">
-                            remove this user?
-                        </p>
-                        <div className="modal-action ">
-                            <form method="dialog" className=" flex justify-around w-full mb-4 mt-3 px-3">
-                                <button onClick={handleDelete} className=" h-9 rounded-3xl bg-red-600  w-[100px] hover:bg-red-700" value="yes">
-                                    <p className="text-white font-semibold">Yes</p>
-                                </button>
-                                <button className="h-9 rounded-3xl bg-[#888888] w-[100px] hover:bg-gray-500" value="cancel">
-                                    <p className="text-white font-semibold">No</p>
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-                </dialog>
-            </div>
-        </div>
-    )
-}
+export const RegisterActionComponent = ({ memberId }) => (
+    <div className="flex flex-wrap gap-2">
+        <ConfirmDialog
+            trigger={
+                <Button size="sm" className="rounded-full bg-green-ui px-4 hover:bg-green-ui/90">
+                    <Check aria-hidden="true" /> Approve
+                </Button>
+            }
+            image="/images/accept.svg"
+            title="Approve this user?"
+            description="They will be able to sign in and join your organization."
+            variant="default"
+            onConfirm={async () => {
+                await updateUserRequestAction(memberId);
+                toast.success("User approved.");
+            }}
+        />
+        <ConfirmDialog
+            trigger={
+                <Button size="sm" variant="destructive" className="rounded-full px-4">
+                    <X aria-hidden="true" /> Reject
+                </Button>
+            }
+            image="/images/delete.svg"
+            title="Reject this user?"
+            description="Their sign-up request will be removed."
+            onConfirm={async () => {
+                await deleteUserRequestAction(memberId);
+                toast.success("Request rejected.");
+            }}
+        />
+    </div>
+)

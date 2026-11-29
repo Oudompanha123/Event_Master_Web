@@ -2,6 +2,4 @@
 export { ChangeRoleComponent } from "./ui/ChangeRoleComponent";
 export { DeleteMemberComponent } from "./ui/DeleteMemberComponent";
 export { DeleteMemberbutton } from "./ui/DeleteMemberbutton";
-export { MemberActionBtn } from "./ui/MemberActionBtn";
-export { MemberDeleteBtn } from "./ui/MemberDeleteBtn";
 export { MemberRoleComponent } from "./ui/MemberRoleComponent";

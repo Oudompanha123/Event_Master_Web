@@ -1,15 +1,10 @@
-import { Plus_Jakarta_Sans } from "next/font/google";
-import "@/app/globals.css";
 import DashboardShell from "@/widgets/dashboard-shell/ui/DashboardShell";
 import { getServerSession } from "next-auth";
 import SessionProvider from "@/app/_providers/SessionProvider";
 import { Knock } from "@knocklabs/node";
 import { authOption } from "@/shared/config/auth";
 import { jwtDecode } from "jwt-decode";
-import { ToastContainer } from "react-toastify";
 import { redirect } from "next/navigation";
-
-const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"] });
 
 export const metadata = {
   title: "Dashboard",
@@ -20,27 +15,22 @@ export const metadata = {
   },
 };
 
-export default async function RootLayout({ children }) {
+export default async function DashboardLayout({ children }) {
   const session = await getServerSession(authOption);
   if (!session?.user?.token) redirect('/login')
 
   let userInfo = jwtDecode(session?.user?.token);
-  const knockClient = new Knock(
-    "sk_test_hguX-GMQzOK3VFeVkAPJLbNITMjkY_mxDc0H2IO35_g"
-  );
+  // same env var the server actions use (set in .env, the Dockerfile ARGs and Jenkins)
+  const knockClient = new Knock(process.env.KNOCK_SECRET_API_KEY);
   const knockUser = await knockClient.users.identify(userInfo?.sub, {
     name: userInfo?.role,
     email: userInfo?.sub,
   });
 
+  // The root layout already provides <html>, <body>, the font and the (Sonner) toaster.
   return (
-    <html lang="en">
-      <body className={jakarta.className}>
-        <ToastContainer autoClose={2000} />
-        <SessionProvider session={session}>
-          <DashboardShell>{children}</DashboardShell>
-        </SessionProvider>
-      </body>
-    </html>
+    <SessionProvider session={session}>
+      <DashboardShell>{children}</DashboardShell>
+    </SessionProvider>
   );
 }

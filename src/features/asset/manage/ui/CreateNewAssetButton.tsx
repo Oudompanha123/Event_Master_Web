@@ -1,17 +1,13 @@
 "use client";
-import React from "react";
-import { AddSquare } from "@/shared/ui/icons";
+import type { ComponentProps } from "react";
+import { Plus } from "lucide-react";
+import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/kit/button";
 
-export const CreateNewAsset = () => {
-
-  return (
-      <button
-        // type="submit"
-        onClick={() => (document.getElementById("my_modal_new") as HTMLDialogElement | null)?.showModal()}
-        className="hover:bg-purple-text hover:duration-300 transition-all hover:text-white border-1px border-purple-text h-11 w-11 justify-center text-purple-text rounded-3xl md:px-4 md:py-2.5 flex items-center space-x-3 md:w-40"
-      >
-        <AddSquare size="20" variant="Bold" className="" />
-        <p className="text-xs lg:text-base hidden md:block">New Assset</p>
-      </button>
-  );
-};
+/** "New Asset" button (icon only on phones). Forwards props so it can be a dialog trigger. */
+export const CreateNewAsset = ({ className, ...props }: ComponentProps<typeof Button>) => (
+  <Button className={cn("h-11 shrink-0 rounded-full px-5", className)} {...props}>
+    <Plus aria-hidden="true" />
+    New Asset
+  </Button>
+);

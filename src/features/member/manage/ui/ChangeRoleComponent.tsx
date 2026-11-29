@@ -1,54 +1,27 @@
 "use client";
-import Image from "next/image";
-import { RxCross2 } from "react-icons/rx";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
-export function ChangeRoleComponent({ role, onConfirm, onClose }) {
+/** Confirmation shown after picking a new role in the member table. */
+export function ChangeRoleComponent({
+  role,
+  open,
+  onOpenChange,
+  onConfirm,
+}: {
+  role: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => unknown;
+}) {
   return (
-    <dialog open className="modal bg-black/40">
-      <div className="modal-box w-[310px] h-[376.78px] justify-center duration-300">
-        <form method="dialog" className="justify-end flex">
-          <button type="button" onClick={onClose}>
-            <RxCross2 className="absolute text-[#181818] right-[20px] top-[20px] w-6 h-6" />
-          </button>
-        </form>
-        <div className="justify-center flex">
-          <Image
-            src="/images/Questions-pana.svg"
-            alt="delete"
-            className="w-[58%]  mb-3"
-            width={0}
-            height={0}
-          />
-        </div>
-        <div>
-          <span className="w-full  text-primary-text font-bold text-lg text-center mt-5">
-            Do you want to change this role to {role.toLowerCase()}?
-            {role === "Admin" && <span className="inline ml-2 text-red-500">Then you will become a sub_admin</span>}
-          </span>
-        </div>
-        
-        <div className="modal-action">
-          <form
-            method="dialog"
-            className="flex justify-around px-3 w-full mb-4 mt-3"
-          >
-            <button
-              type="button"
-              className="h-9 rounded-3xl bg-green-ui w-[100px] hover:bg-[#3e8563]"
-              onClick={onConfirm}
-            >
-              <p className="text-white font-semibold">Yes</p>
-            </button>
-            <button
-              type="button"
-              className="h-9 rounded-3xl bg-[#D72222] w-[100px] hover:bg-[#b74b4b]"
-              onClick={onClose}
-            >
-              <p className="text-white font-semibold">No</p>
-            </button>
-          </form>
-        </div>
-      </div>
-    </dialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      image="/images/Questions-pana.svg"
+      title={`Change this member's role to ${role}?`}
+      description={role === "Admin" ? "There is one admin: you will become a Sub Admin and be signed out." : undefined}
+      variant="default"
+      onConfirm={onConfirm}
+    />
   );
 }

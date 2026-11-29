@@ -1,23 +1,15 @@
 "use client";
-import Image from "next/image";
-import React, { useState } from "react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/kit/avatar";
 
-export const MemberComponent = ({ memberInfo }) => {
-  return (
-    <div className="flex items-center text-xs xl:text-base w-48">
-      <Image
-        src={`${
-          memberInfo.picture
-            ? memberInfo?.picture
-            : "/images/default-profile.jpg"
-        }`}
-        alt={memberInfo.name}
-        width={40}
-        height={40}
-        priority={true}
-        className="w-[40px] h-[40px] mr-4 rounded-full"
-      />
-      {memberInfo.memberName}
-    </div>
-  );
-};
+const initials = (name = "") => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
+
+/** Member name with their picture (initials when there is none or it fails to load). */
+export const MemberComponent = ({ memberInfo }) => (
+  <div className="flex min-w-0 items-center gap-3">
+    <Avatar className="size-10 shrink-0">
+      {memberInfo?.picture && <AvatarImage src={memberInfo.picture} alt="" className="object-cover" />}
+      <AvatarFallback className="bg-secondary text-sm font-medium text-secondary-foreground">{initials(memberInfo?.memberName)}</AvatarFallback>
+    </Avatar>
+    <span className="truncate font-medium">{memberInfo?.memberName}</span>
+  </div>
+);

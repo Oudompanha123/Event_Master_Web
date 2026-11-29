@@ -1,7 +1,6 @@
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "@/app/globals.css";
 import NextTopLoader from 'nextjs-toploader';
-import { ToastContainer } from "react-toastify";
 import { TooltipProvider } from "@/shared/ui/kit/tooltip";
 import { Toaster } from "@/shared/ui/kit/sonner";
 
@@ -32,7 +31,7 @@ export default function RootLayout({ children }) {
           shadow="0 0 10px #7939EF,0 0 8px #7939EF"
 
         />
-        {/* shadcn/ui: tooltips need one provider; sonner toasts (react-toastify stays until it is replaced) */}
+        {/* one TooltipProvider for shadcn tooltips; Sonner for toasts */}
         <TooltipProvider>{children}</TooltipProvider>
         <Toaster position="top-center" richColors />
 
