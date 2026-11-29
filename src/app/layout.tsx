@@ -3,6 +3,7 @@ import "@/app/globals.css";
 import NextTopLoader from 'nextjs-toploader';
 import { TooltipProvider } from "@/shared/ui/kit/tooltip";
 import { Toaster } from "@/shared/ui/kit/sonner";
+import QueryProvider from "@/app/_providers/QueryProvider";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"] });
 
@@ -31,8 +32,10 @@ export default function RootLayout({ children }) {
           shadow="0 0 10px #7939EF,0 0 8px #7939EF"
 
         />
-        {/* one TooltipProvider for shadcn tooltips; Sonner for toasts */}
-        <TooltipProvider>{children}</TooltipProvider>
+        {/* React Query cache for client-side API calls; one TooltipProvider for shadcn tooltips; Sonner for toasts */}
+        <QueryProvider>
+          <TooltipProvider>{children}</TooltipProvider>
+        </QueryProvider>
         <Toaster position="top-center" richColors />
 
       </body>

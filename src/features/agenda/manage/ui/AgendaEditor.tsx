@@ -7,13 +7,9 @@ import { Input } from "@/shared/ui/kit/input";
 import { Textarea } from "@/shared/ui/kit/textarea";
 import { FormField } from "@/shared/ui/form-field";
 
-export interface AgendaItem {
-  topic: string;
-  startTime: string;
-  endTime: string;
-  speaker?: string;
-  description?: string;
-}
+import type { AgendaItem } from "@/entities/agenda";
+
+export type { AgendaItem };
 
 type ItemErrors = { topic?: string; time?: string };
 
