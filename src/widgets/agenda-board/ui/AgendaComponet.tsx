@@ -1,10 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useState } from "react";
-import { CalendarClock, Loader2 } from "lucide-react";
-import { AgendaComponent as AgendaSlot } from "@/entities/agenda";
+import { CalendarClock, Loader2, RotateCw } from "lucide-react";
+import { AgendaComponent as AgendaSlot, useAgendaQuery } from "@/entities/agenda";
 import { CreateAgendaButton, DeleteButton, UpdateAgendaButton } from "@/features/agenda/manage";
-import fetchAgenda from "@/entities/agenda/api/fetchAgendaAction";
+import { isApiError } from "@/shared/api/types";
+import { Button } from "@/shared/ui/kit/button";
 
 /** "13:30" -> "1:30 PM" */
 const to12h = (time?: string) => {
@@ -17,40 +17,37 @@ const to12h = (time?: string) => {
 
 /** Agenda tab on the event detail page: the sessions, and create / edit / delete for organizers. */
 export default function AgendaComponent({ id, userRole }) {
-  const [agenda, setAgenda] = useState<any[] | null | undefined>(undefined);
+  const { data: agenda, isPending, isError, error, refetch, isFetching } = useAgendaQuery(id);
   const canEdit = userRole !== "ROLE_USER";
-
-  const load = useCallback(async () => {
-    const res = await fetchAgenda(id);
-    setAgenda(res?.payload?.data?.agenda ?? null);
-  }, [id]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const hasAgenda = Array.isArray(agenda) && agenda.length > 0;
+  const hasAgenda = !!agenda?.length;
 
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-xl font-semibold text-primary-text sm:text-2xl">Agenda</h2>
-        {canEdit && agenda !== undefined && (
+        {canEdit && !isPending && !isError && (
           <div className="flex flex-wrap gap-2">
             {hasAgenda ? (
               <>
-                <DeleteButton id={id} onDeleteSuccess={load} />
-                <UpdateAgendaButton id={id} agenda={agenda} onUpdateSuccess={load} />
+                <DeleteButton id={id} />
+                <UpdateAgendaButton id={id} agenda={agenda} />
               </>
             ) : (
-              <CreateAgendaButton id={id} onSaveSuccess={load} />
+              <CreateAgendaButton id={id} />
             )}
           </div>
         )}
       </div>
 
-      {agenda === undefined ? (
+      {isPending ? (
         <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label="Loading agenda" /></div>
+      ) : isError ? (
+        <div role="alert" className="flex flex-col items-center gap-3 rounded-2xl border border-dashed px-4 py-12 text-center">
+          <p className="font-medium text-destructive">{isApiError(error) ? error.message : "Can't load the agenda."}</p>
+          <Button variant="outline" onClick={() => refetch()} disabled={isFetching} className="rounded-full">
+            <RotateCw className={isFetching ? "animate-spin" : undefined} aria-hidden="true" /> Try again
+          </Button>
+        </div>
       ) : hasAgenda ? (
         <ol className="space-y-4">
           {agenda.map((item, index) => (

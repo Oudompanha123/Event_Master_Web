@@ -6,8 +6,7 @@ import { useSession } from "next-auth/react";
 import { jwtDecode } from "jwt-decode";
 import { Camera, Check, Copy, Loader2, Pencil, Save } from "lucide-react";
 import { toast } from "sonner";
-import { updateOrganization } from "@/entities/organization/api/org";
-import { getOrganizationAction } from "@/entities/organization/api/orgAction";
+import { useOrganizationQuery, useUpdateOrganization, type Organization } from "@/entities/organization";
 import { storeImageAction } from "@/entities/category/api/categoryAction";
 import defaultProfile from "../../../../../public/images/default-profile.jpg";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/kit/avatar";
@@ -15,15 +14,15 @@ import { Button } from "@/shared/ui/kit/button";
 import { Card } from "@/shared/ui/kit/card";
 import { Input } from "@/shared/ui/kit/input";
 import { Skeleton } from "@/shared/ui/kit/skeleton";
+import { isApiError } from "@/shared/api/types";
 import { FormField } from "@/shared/ui/form-field";
 
-interface Organization {
-  orgId: number;
-  code?: string;
-  orgName?: string;
-  address?: string;
-  logo?: string;
-}
+
+const formDataFor = (file: File) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  return formData;
+};
 
 const isUrl = (v?: string) => !!v && /^https?:\/\//.test(v);
 const initials = (name = "") => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "EM";
@@ -31,65 +30,62 @@ const initials = (name = "") => name.split(/\s+/).filter(Boolean).slice(0, 2).ma
 /** Organization profile (admins): code to share, name, address and logo. */
 const NewFormComponent = () => {
   const { data: session, status } = useSession();
-  const [org, setOrg] = useState<Organization | null>(null);
+  // live organization from the shared React Query cache (the navbar reads the same entry)
+  const orgQuery = useOrganizationQuery(status === "authenticated");
+  const updateOrg = useUpdateOrganization();
+  // if loading fails, show the snapshot from the login token rather than an empty page
+  const tokenOrg = session?.user?.token ? ((jwtDecode(session.user.token)?.organization ?? null) as Organization | null) : null;
+  const org = orgQuery.data ?? (orgQuery.isError ? tokenOrg : null);
+
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [logoFile, setLogoFile] = useState<File | undefined>();
   const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const saving = uploading || updateOrg.isPending;
   const preview = useMemo(() => (logoFile ? URL.createObjectURL(logoFile) : ""), [logoFile]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
-  const apply = (o: Organization) => {
-    setOrg(o);
-    setName(o.orgName ?? "");
-    setAddress(o.address ?? "");
+  // fill the form from the organization (on load, and after saving or cancelling)
+  const reset = (o: Organization | null) => {
+    setName(o?.orgName ?? "");
+    setAddress(o?.address ?? "");
   };
-
-  // The login token holds a snapshot of the organization from sign-in time, so load the live one.
   useEffect(() => {
-    if (status !== "authenticated" || !session?.user?.token) return;
-    getOrganizationAction()
-      .then((res) => res?.payload && apply(res.payload))
-      .catch(() => apply((jwtDecode(session.user.token)?.organization ?? {}) as Organization));
-  }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!editing) reset(org);
+  }, [org, editing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cancel = () => {
-    if (org) apply(org);
+    reset(org);
     setLogoFile(undefined);
     setEditing(false);
   };
 
   const save = async () => {
     if (!org) return;
-    setSaving(true);
-    try {
-      // only upload when a new logo was picked; otherwise the API keeps the current one
-      let logo = null;
-      if (logoFile) {
-        const formData = new FormData();
-        formData.append("file", logoFile);
-        const upload = await storeImageAction(formData);
-        logo = upload?.payload?.fileUrl;
-        if (!logo) throw new Error("Logo upload failed");
+    // only upload when a new logo was picked; otherwise the API keeps the current one
+    let logo: string | null = null;
+    if (logoFile) {
+      setUploading(true);
+      const upload = await storeImageAction(formDataFor(logoFile)).finally(() => setUploading(false));
+      logo = upload?.payload?.fileUrl ?? null;
+      if (!logo) {
+        toast.error("Logo upload failed. Please try again.");
+        return;
       }
-      const res = await updateOrganization(org.orgId, { orgName: name.trim(), address: address.trim(), logo });
-      if (!res?.payload) {
-        const fieldErrors = res?.Errors && Object.values(res.Errors).join(", ");
-        throw new Error(fieldErrors || res?.detail || res?.message || "Update failed");
-      }
-      apply(res.payload);
-      // the navbar shows the organization name and logo
-      window.dispatchEvent(new CustomEvent("organization-updated", { detail: res.payload }));
-      setLogoFile(undefined);
-      setEditing(false);
-      toast.success("Organization updated.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Update failed");
-    } finally {
-      setSaving(false);
     }
+    updateOrg.mutate(
+      { orgId: org.orgId, body: { orgName: name.trim(), address: address.trim(), logo } },
+      {
+        onSuccess: () => {
+          setLogoFile(undefined);
+          setEditing(false);
+          toast.success("Organization updated.");
+        },
+        onError: (error) => toast.error(isApiError(error) ? error.message : "Update failed"),
+      },
+    );
   };
 
   const copyCode = async () => {
