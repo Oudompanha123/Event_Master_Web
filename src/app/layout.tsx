@@ -10,10 +10,7 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"] });
 export const metadata = {
   title: "EventMaster",
   description:
-    "EventMaster is a comprehensive, user-friendly event management system that streamlines every aspect of event planning and execution.",
-  icons: {
-    icon: "/images/event-master-2.png",
-  },
+    "EventMaster is a comprehensive, user-friendly event management system that streamlines every aspect of event planning and execution."
 };
 
 export default function RootLayout({ children }) {
