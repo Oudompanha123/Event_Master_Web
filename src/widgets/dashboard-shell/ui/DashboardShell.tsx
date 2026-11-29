@@ -32,7 +32,7 @@ export default function DashboardShell({ children }) {
 
             <div className="min-w-0 flex-1">
                 <NavbarComponent onMenuClick={() => setOpen(true)} />
-                <main data-theme="light" className="min-h-[92%] bg-background-ui p-4 sm:p-6 lg:px-10 xl:px-14">
+                <main className="min-h-[92%] bg-background-ui p-4 sm:p-6 lg:px-10 xl:px-14">
                     {children}
                 </main>
             </div>

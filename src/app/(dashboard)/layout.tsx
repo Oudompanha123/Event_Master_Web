@@ -4,8 +4,6 @@ import SessionProvider from "@/app/_providers/SessionProvider";
 import { Knock } from "@knocklabs/node";
 import { authOption } from "@/shared/config/auth";
 import { jwtDecode } from "jwt-decode";
-import { ToastContainer } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
 import { redirect } from "next/navigation";
 
 export const metadata = {
@@ -29,14 +27,10 @@ export default async function DashboardLayout({ children }) {
     email: userInfo?.sub,
   });
 
-  // The root layout already provides <html>, <body> and the font. react-toastify stays here until
-  // the dashboard features move to Sonner.
+  // The root layout already provides <html>, <body>, the font and the (Sonner) toaster.
   return (
-    <>
-      <ToastContainer autoClose={2000} />
-      <SessionProvider session={session}>
-        <DashboardShell>{children}</DashboardShell>
-      </SessionProvider>
-    </>
+    <SessionProvider session={session}>
+      <DashboardShell>{children}</DashboardShell>
+    </SessionProvider>
   );
 }
