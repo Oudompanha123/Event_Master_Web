@@ -125,6 +125,9 @@ pipeline {
                     // scanner image reads SONAR_TOKEN, so forward it under that name.
                     // socketTimeout: on a busy machine SonarQube can take longer than
                     // the default 60s to accept the report upload.
+                    // working.directory: newer scanner images default to /tmp/.scannerwork,
+                    // which vanishes with the container; the Quality Gate stage needs
+                    // .scannerwork/report-task.txt in the workspace.
                     sh '''
                         export SONAR_TOKEN="${SONAR_TOKEN:-$SONAR_AUTH_TOKEN}"
 
@@ -138,7 +141,8 @@ pipeline {
                           -w "$WORKSPACE" \
                           "$SONAR_SCANNER_IMAGE" \
                           -Dsonar.projectVersion="$BUILD_NUMBER" \
-                          -Dsonar.scanner.socketTimeout=300
+                          -Dsonar.scanner.socketTimeout=300 \
+                          -Dsonar.working.directory=.scannerwork
                     '''
                 }
             }
