@@ -123,6 +123,8 @@ pipeline {
                 withSonarQubeEnv(env.SONARQUBE_ENV) {
                     // withSonarQubeEnv exports the token as SONAR_AUTH_TOKEN; the
                     // scanner image reads SONAR_TOKEN, so forward it under that name.
+                    // socketTimeout: on a busy machine SonarQube can take longer than
+                    // the default 60s to accept the report upload.
                     sh '''
                         export SONAR_TOKEN="${SONAR_TOKEN:-$SONAR_AUTH_TOKEN}"
 
@@ -135,7 +137,8 @@ pipeline {
                           -e SONAR_USER_HOME=/var/jenkins_home/.sonar \
                           -w "$WORKSPACE" \
                           "$SONAR_SCANNER_IMAGE" \
-                          -Dsonar.projectVersion="$BUILD_NUMBER"
+                          -Dsonar.projectVersion="$BUILD_NUMBER" \
+                          -Dsonar.scanner.socketTimeout=300
                     '''
                 }
             }
