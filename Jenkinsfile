@@ -11,6 +11,10 @@
 //   --group-add 0        grants access to the mounted Docker socket.
 //   --network cicd       same network as SonarQube, so http://sonarqube:9000
 //                        resolves during the scan.
+//   --memory 2g          the Docker VM also runs Jenkins, SonarQube and the API;
+//                        an uncapped 'next build' exhausted it and took the whole
+//                        engine down. With a cap only this container is killed,
+//                        and NODE_OPTIONS keeps Node's heap inside the cap.
 
 /** Runs one shell command in a Node container with the workspace mounted. */
 def npmRun(String command) {
@@ -22,6 +26,8 @@ def npmRun(String command) {
               -v "$JENKINS_VOLUME":/var/jenkins_home \
               -e HOME=/var/jenkins_home \
               -e npm_config_cache=/var/jenkins_home/.npm \
+              --memory 2g --memory-swap 2g \
+              -e NODE_OPTIONS=--max-old-space-size=1536 \
               -w "$WORKSPACE" \
               "$NODE_IMAGE" \
               sh -c "$NODE_CMD"
